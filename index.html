@@ -18,28 +18,12 @@
   .wrap { overflow-x: auto; margin-top: 8px; padding-bottom: 6px; }
   table { border-collapse: collapse; width: 100%; text-align: center; font-size: 13px; }
   th, td { border: 1px solid #3a3a3a; padding: 3px 2px; min-width: 62px; }
-  th { background: #282828; color: #4fc3f7; font-weight: bold; }
+  th { background: #282828; color: #4fc3f7; font-weight: bold; position: sticky; top: 0; z-index: 3; }
   td.lbl, th.lbl { background: #252525; text-align: left; padding-left: 8px; font-weight: bold; min-width: 110px; position: sticky; left: 0; z-index: 2; color: #ddd; }
-  td.cell { background: #222; color: #ffd54f; font-weight: bold; padding: 4px 2px; }
-  td.cell.sel { background: #1565c0 !important; border: 1px solid #64b5f6 !important; }
-  .c-in, .ax-in { width: 54px; background: transparent; color: #ffd54f; border: 1px solid transparent; text-align: center; font-weight: bold; font-size: 13px; padding: 3px 1px; border-radius: 3px; user-select: text; }
-  .ax-in { color: #4fc3f7; }
-  .c-in:focus { background: #141414; border-color: #ffd54f; outline: none; }
-  .ax-in:hover, .ax-in:focus { background: #141414; border-color: #4fc3f7; outline: none; }
-  td.cell.sel .c-in { color: #fff; }
-  .dim { color: #555 !important; font-weight: normal !important; }
-  .masked { color: #ff5252 !important; background: #2c1616 !important; }
-  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
-  button { border: none; padding: 7px 12px; border-radius: 5px; font-size: 13px; font-weight: bold; cursor: pointer; color: #fff; background: #424242; }
-  button:hover { background: #555; }
-  .tab-btn { padding: 8px 14px; font-size: 14px; background: #2c2c2c; border: 1px solid #444; }
-  .tab-btn.active { background: #0288d1; border-color: #4fc3f7; }
-  .btn-g { background: #2e7d32; }
-  .btn-b { background: #0277bd; }
-  .btn-r { background: #8e2424; }
-  input[type="text"].box-in, input[type="number"].box-in, select { background: #2c2c2c; color: #fff; border: 1px solid #555; border-radius: 4px; padding: 5px 8px; font-size: 13px; font-weight: bold; user-select: text; }
-  .modal-bg { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:9990; align-items:center; justify-content:center; }
-  .modal-box { background:#1e1e1e; border:1px solid #4fc3f7; border-radius:10px; padding:18px; width:90%; max-width:780px; max-height:85vh; overflow-y:auto; }
+  th.lbl { z-index: 4; }
+  .wrap { overflow: auto; max-height: 70vh; margin-top: 8px; padding-bottom: 6px; border: 1px solid #333; }
+  .modal-bg { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:9990; align-items:center; justify-content:center; }
+  .modal-box { background:#1e1e1e; border:1px solid #4fc3f7; border-radius:10px; padding:18px; width:95%; max-width:1180px; max-height:92vh; display:flex; flex-direction:column; }
 </style>
 </head>
 <body>
@@ -176,7 +160,7 @@ function chkPw() {
       </label>
     </div>
     <div id="tplInfo" style="font-size:12px;color:#aaa;margin-top:8px;"></div>
-    <div id="tplPreviewWrap" class="wrap" style="max-height:320px;overflow:auto;border:1px solid #333;margin-top:8px;"></div>
+    <div id="tplPreviewWrap" class="wrap" style="max-height:58vh;overflow:auto;border:1px solid #333;margin-top:8px;"></div>
     <div class="bar" style="justify-content:flex-end;margin-top:12px;">
       <button class="btn-g" onclick="applySelectedTpl()" style="padding:9px 18px;font-size:14px;">✅ 確認自適應套用至目前車型</button>
     </div>
@@ -355,9 +339,9 @@ function renderTplPreview() {
   const k = document.getElementById('tplSel').value, tpl = db.templates[k];
   if (!tpl) return;
   document.getElementById('tplInfo').textContent = `原始範圍：TPS ${tpl.tps.at(0)}% ~ ${tpl.tps.at(-1)}% (${tpl.tps.length}欄) ｜ RPM ${tpl.rpm.at(0)} ~ ${tpl.rpm.at(-1)} (${tpl.rpm.length}列)`;
-  let html = '<table><tr><th>RPM \\ TPS</th>' + tpl.tps.map(t => `<th>${t}</th>`).join('') + '</tr>';
+  let html = '<table><tr><th class="lbl">RPM \\ TPS</th>' + tpl.tps.map(t => `<th>${t}</th>`).join('') + '</tr>';
   tpl.rpm.forEach((r, rI) => {
-    html += `<tr><td style="background:#252525;font-weight:bold;">${r}</td>` + tpl.tps.map((_, tI) => `<td style="color:#ffd54f;">${tpl.map.at(tI).at(rI).toFixed(1)}</td>`).join('') + '</tr>';
+    html += `<tr><td class="lbl">${r}</td>` + tpl.tps.map((_, tI) => `<td style="color:#ffd54f;">${tpl.map.at(tI).at(rI).toFixed(1)}</td>`).join('') + '</tr>';
   });
   document.getElementById('tplPreviewWrap').innerHTML = html + '</table>';
 }
