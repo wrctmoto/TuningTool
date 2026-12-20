@@ -30,6 +30,7 @@
   .add { color: #ff8a80 !important; }
   .cut { color: #80cbc4 !important; }
   .dim { color: #555 !important; font-weight: normal !important; }
+  .masked { color: #ff5252 !important; background: #2c1616 !important; }
   .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
   button { border: none; padding: 7px 12px; border-radius: 5px; font-size: 13px; font-weight: bold; cursor: pointer; color: #fff; background: #424242; }
   button:hover { background: #555; }
@@ -48,16 +49,11 @@
   <button onclick="chkPw()" style="padding:8px 24px;font-size:15px;background:#0288d1;color:#fff;border:none;border-radius:6px;cursor:pointer;">解鎖進入</button>
 </div>
 <script>
-const MY_PASS = '1125';
+const MY_PASS = '8888';
 if (localStorage.getItem('dyno_auth') === MY_PASS) document.getElementById('lockBox').style.display = 'none';
 function chkPw() {
-  if (document.getElementById('pwIn').value === MY_PASS) {
-    localStorage.setItem('dyno_auth', MY_PASS);
-    document.getElementById('lockBox').style.display = 'none';
-  } else {
-    alert('密碼錯誤！');
-    document.getElementById('pwIn').value = '';
-  }
+  if (document.getElementById('pwIn').value === MY_PASS) { localStorage.setItem('dyno_auth', MY_PASS); document.getElementById('lockBox').style.display = 'none'; }
+  else { alert('密碼錯誤！'); document.getElementById('pwIn').value = ''; }
 }
 </script>
 
@@ -72,11 +68,11 @@ function chkPw() {
 </div>
 
 <div class="box">
-  <div class="title"><span class="badge">步驟 1</span> 丟入檔案 & 預覽空燃比曲線 <span id="hint" style="font-size:12px;color:#81c784;margin-left:auto;">✓ 自動記憶已開啟</span></div>
+  <div class="title"><span class="badge">步驟 1</span> 丟入檔案（支援單檔預覽 / 多檔批次導入） <span id="hint" style="font-size:12px;color:#81c784;margin-left:auto;">✓ 自動記憶已開啟</span></div>
   <div class="top-grid">
     <div class="drop" id="drop" onclick="document.getElementById('fIn').click()">
-      <div id="fTxt" style="font-size:14px;color:#bbb;">點擊選檔，或把 <b>.spx / .csv</b> 拖進來</div>
-      <div id="infoTxt" style="font-size:12px;color:#81d4fa;margin-top:6px;">支援 SportDyno V4 (.spx) 與 CSV（自動比對車型與 Txx 開度）</div>
+      <div id="fTxt" style="font-size:14px;color:#bbb;">點擊選檔，或把 <b>單個 / 多個 .spx / .csv</b> 拖進來</div>
+      <div id="infoTxt" style="font-size:12px;color:#81d4fa;margin-top:6px;">支援 SportDyno V4 (.spx) 與 CSV（自動辨識車型與 Txx 開度）</div>
     </div>
     <div class="chart-box"><canvas id="cvs" width="600" height="150"></canvas></div>
     <div class="ctrl-box">
@@ -85,7 +81,13 @@ function chkPw() {
       <button class="btn-g" onclick="applyToTable()" style="width:100%;padding:9px;">⬇️ 確認曲線，導入並同步雲端</button>
     </div>
   </div>
-  <input type="file" id="fIn" accept=".spx,.csv,.txt" style="display:none;">
+  <div class="bar" style="margin-top:10px;padding-top:10px;border-top:1px solid #333;">
+    <span style="font-size:13px;color:#81d4fa;font-weight:bold;">📚 本車已存曲線：</span>
+    <select id="logSel" onchange="onLogSelect()" style="min-width:260px;color:#81c784;"><option value="">尚無已存曲線</option></select>
+    <button onclick="delLog()" style="background:#6d2020;">🗑️ 刪除此曲線</button>
+    <button onclick="clearAllLogs()" style="background:#8e2424;">🧹 清空全部曲線</button>
+  </div>
+  <input type="file" id="fIn" accept=".spx,.csv,.txt" multiple style="display:none;">
   <input type="file" id="cfgIn" accept=".json" style="display:none;">
 </div>
 
@@ -108,8 +110,10 @@ function chkPw() {
     <button class="tab-btn" id="tab_meas" onclick="setTab('meas')">📊 實測空燃比</button>
     <button class="tab-btn" id="tab_pct" onclick="setTab('pct')">🔧 建議修正 (%)</button>
     <button class="tab-btn" id="tab_mult" onclick="setTab('mult')">✖️ 建議乘數 (×)</button>
+    <button id="btnInterp" onclick="toggleInterp()" style="background:#512da8;">🪄 自動補間：開</button>
     <button class="btn-g" onclick="copySel()" style="margin-left:auto;">📋 複製框選 (Ctrl+C)</button>
-    <button onclick="clearMeas()" style="background:#5d4037;">🧹 清除實測</button>
+    <button onclick="undo()" style="background:#455a64;">↩️ 復原上一步</button>
+    <button onclick="setMaskState(true)" style="background:#6d4c41;">🚫 遮罩排除 (或右鍵)</button>
   </div>
   <div id="editBar" style="flex-direction:column;align-items:flex-start;">
     <div class="bar">
@@ -135,6 +139,10 @@ function chkPw() {
   </div>
   <div class="wrap" id="mapTbl"></div>
 </div>
+<div id="ctxMenu" style="display:none;position:fixed;background:#263238;border:1px solid #4fc3f7;border-radius:6px;padding:4px;z-index:9998;box-shadow:0 4px 12px rgba(0,0,0,0.6);">
+  <div onclick="setMaskState(true)" style="padding:7px 14px;cursor:pointer;color:#ff8a80;font-weight:bold;font-size:13px;">🚫 開啟遮罩（排除為 X）</div>
+  <div onclick="setMaskState(false)" style="padding:7px 14px;cursor:pointer;color:#80cbc4;font-weight:bold;font-size:13px;border-top:1px solid #37474f;">👁️ 關閉遮罩（恢復顯示）</div>
+</div>
 <script>
 const DB_KEY = 'dyno_bikes_db_v5';
 const CLOUD_KEY = 'dyno_cloud_cfg_v1';
@@ -143,67 +151,67 @@ let cloudCfg = { binId: '', apiKey: '' };
 function makeDefProfile() {
   const tps = "0,2,5,10,15,20,30,40,50,60,70,80,90,100".split(',').map(Number);
   const rpm = "2000,2500,3000,3500,4000,4500,5000,5500,6000,6500,7000,7500,8000,8500,9000,9500,10000,10500,11000,11500,12000,12500,13000".split(',').map(Number);
-  return { tps, rpm, curTpsIdx: 13, rpmSrc: 'calc', map: tps.map(t => rpm.map(() => t >= 60 ? 12.8 : (t >= 20 ? 13.5 : 14.2))), meas: tps.map(() => rpm.map(() => null)) };
+  return { tps, rpm, curTpsIdx: 13, rpmSrc: 'calc', map: tps.map(t => rpm.map(() => t >= 60 ? 12.8 : (t >= 20 ? 13.5 : 14.2))), logs: new Array(), masks: new Array() };
 }
-let db = { curBike: '預設車型', swapXY: true, tab: 'target', bikes: { '預設車型': makeDefProfile() } };
-let st = null, raw = new Array(), nxtFocus = null, isDrag = false, sR = -1, sC = -1, eR = -1, eC = -1;
+let db = { curBike: '預設車型', swapXY: true, tab: 'target', autoInterp: true, bikes: { '預設車型': makeDefProfile() } };
+let st = null, raw = new Array(), nxtFocus = null, isDrag = false, sR = -1, sC = -1, eR = -1, eC = -1, undoStack = new Array(), curFileName = '未命名曲線', dbUndo = null;
+
+function pushUndo() { undoStack.push(JSON.stringify(st)); if (undoStack.length > 25) undoStack.shift(); }
+function undo() {
+  if (dbUndo) {
+    if (confirm('要復原剛剛「從雲端抓最新數據」之前的整庫狀態嗎？')) {
+      db = JSON.parse(dbUndo); dbUndo = null;
+      bindBike(); save(); renderBikeSel(); renderTpsSel(); renderLogSel(); updateInterpUI(); draw(); return;
+    }
+  }
+  if (!undoStack.length) return alert('目前已無可復原的紀錄！');
+  db.bikes[db.curBike] = JSON.parse(undoStack.pop());
+  bindBike(); save(); renderTpsSel(); renderLogSel(); draw();
+}
 
 function setCloudKey() {
-  const b = prompt('請貼上 JSONBin 的 Bin ID：', cloudCfg.binId);
-  if (b === null) return;
-  const k = prompt('請貼上 JSONBin 的 X-Master-Key：', cloudCfg.apiKey);
-  if (k === null) return;
+  const b = prompt('請貼上 JSONBin 的 Bin ID：', cloudCfg.binId); if (b === null) return;
+  const k = prompt('請貼上 JSONBin 的 X-Master-Key：', cloudCfg.apiKey); if (k === null) return;
   cloudCfg = { binId: b.trim(), apiKey: k.trim() };
   localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudCfg));
   updateCloudUI();
-  if (cloudCfg.binId && cloudCfg.apiKey) cloudPull(true);
 }
 function updateCloudUI() {
   const el = document.getElementById('cloudStatus');
-  el.textContent = (cloudCfg.binId && cloudCfg.apiKey) ? `✓ 已綁定 Bin (${cloudCfg.binId.slice(0,6)}...)` : '尚未綁定雲端金鑰（請先點左側設定）';
+  el.textContent = (cloudCfg.binId && cloudCfg.apiKey) ? `✓ 已綁定 Bin (${cloudCfg.binId.slice(0,6)}...)｜手動安全模式` : '尚未綁定雲端金鑰（請先點左側設定）';
 }
 async function cloudPush(silent) {
   if (!cloudCfg.binId || !cloudCfg.apiKey) { if (!silent) alert('請先點「🔑 設定雲端金鑰」！'); return; }
-  const el = document.getElementById('cloudStatus');
-  el.textContent = '⏳ 正在上傳至雲端...';
+  const payload = JSON.stringify(db);
+  const kb = (payload.length / 1024).toFixed(1);
+  const el = document.getElementById('cloudStatus'); el.textContent = `⏳ 正在上傳至雲端 (${kb} KB)...`;
   try {
     const res = await fetch('https://' + 'api.jsonbin.io/v3/b/' + cloudCfg.binId, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Master-Key': cloudCfg.apiKey },
-      body: JSON.stringify(db)
+      method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Master-Key': cloudCfg.apiKey }, body: payload
     });
-    if (!res.ok) throw new Error();
-    el.textContent = '☁️ 雲端已同步 (' + new Date().toLocaleTimeString() + ')';
-    if (!silent) alert('上傳成功！另一台電腦現在可以抓到最新數據了。');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    el.textContent = `☁️ 雲端已同步 (${kb} KB · ${new Date().toLocaleTimeString()})`;
+    if (!silent) alert(`上傳成功！（資料大小 ${kb} KB）\n另一台電腦現在可以抓到最新數據了。`);
   } catch (e) {
-    el.textContent = '❌ 雲端上傳失敗（請檢查網路或金鑰）';
-    if (!silent) alert('上傳失敗，請確認 Bin ID 與 Master Key 是否正確！');
+    el.textContent = `❌ 雲端上傳失敗 (${kb} KB)`;
+    if (!silent) alert(`上傳失敗（${e.message}，大小 ${kb} KB），請確認網路或金鑰是否正確！`);
   }
 }
 async function cloudPull(silent) {
   if (!cloudCfg.binId || !cloudCfg.apiKey) { if (!silent) alert('請先點「🔑 設定雲端金鑰」！'); return; }
-  const el = document.getElementById('cloudStatus');
-  el.textContent = '⏳ 正在從雲端下載...';
+  const el = document.getElementById('cloudStatus'); el.textContent = '⏳ 正在從雲端下載...';
   try {
-    const res = await fetch('https://' + 'api.jsonbin.io/v3/b/' + cloudCfg.binId + '/latest', {
-      headers: { 'X-Master-Key': cloudCfg.apiKey }
-    });
-    if (!res.ok) throw new Error();
-    const json = await res.json();
-    const s = json.record;
+    const res = await fetch('https://' + 'api.jsonbin.io/v3/b/' + cloudCfg.binId + '/latest', { headers: { 'X-Master-Key': cloudCfg.apiKey } });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json(), s = json.record;
     if (s && s.bikes && Object.keys(s.bikes).length) {
-      db = Object.assign(db, s);
-      bindBike(); localStorage.setItem(DB_KEY, JSON.stringify(db));
-      renderBikeSel(); renderTpsSel(); updateTabUI(); draw();
+      dbUndo = JSON.stringify(db);
+      db = Object.assign(db, s); bindBike(); localStorage.setItem(DB_KEY, JSON.stringify(db));
+      renderBikeSel(); renderTpsSel(); renderLogSel(); updateTabUI(); updateInterpUI(); draw();
       el.textContent = '☁️ 已從雲端載入最新數據 (' + new Date().toLocaleTimeString() + ')';
-      if (!silent) alert('已成功從雲端同步最新油圖與修正表！');
-    } else {
-      el.textContent = '☁️ 雲端目前尚無油圖資料（可直接按上傳）';
-    }
-  } catch (e) {
-    el.textContent = '❌ 雲端讀取失敗';
-    if (!silent) alert('讀取失敗，請確認網路連線或金鑰設定！');
-  }
+      if (!silent) alert('已成功從雲端同步最新油圖與修正表！（若誤抓可按「↩️ 復原上一步」救回）');
+    } else el.textContent = '☁️ 雲端目前尚無油圖資料（可直接按上傳）';
+  } catch (e) { el.textContent = '❌ 雲端讀取失敗'; if (!silent) alert('讀取失敗，請確認網路連線或金鑰設定！'); }
 }
 
 function bindBike() {
@@ -211,47 +219,43 @@ function bindBike() {
   if (!db.bikes[db.curBike]) db.bikes['預設車型'] = makeDefProfile();
   st = db.bikes[db.curBike];
   if (!st.rpmSrc) st.rpmSrc = 'calc';
+  if (!st.logs) st.logs = new Array();
+  if (!st.masks) st.masks = new Array();
   if (!st.map || st.map.length !== st.tps.length || !st.map.at(0) || st.map.at(0).length !== st.rpm.length) st.map = st.tps.map(t => st.rpm.map(() => t >= 60 ? 12.8 : (t >= 20 ? 13.5 : 14.2)));
-  if (!st.meas || st.meas.length !== st.tps.length || !st.meas.at(0) || st.meas.at(0).length !== st.rpm.length) st.meas = st.tps.map(() => st.rpm.map(() => null));
   document.getElementById('rpmSrcSel').value = st.rpmSrc;
   sR = -1; sC = -1;
 }
 window.onload = () => {
   try { const c = JSON.parse(localStorage.getItem(CLOUD_KEY)); if (c && c.binId) cloudCfg = c; } catch(e) {}
   try { const s = JSON.parse(localStorage.getItem(DB_KEY)); if (s && s.bikes && Object.keys(s.bikes).length) db = Object.assign(db, s); } catch(e) {}
-  updateCloudUI(); bindBike(); renderBikeSel(); renderTpsSel(); updateTabUI(); draw(); drawChart();
-  if (cloudCfg.binId && cloudCfg.apiKey) cloudPull(true);
+  updateCloudUI(); bindBike(); renderBikeSel(); renderTpsSel(); renderLogSel(); updateTabUI(); updateInterpUI(); draw(); drawChart();
 };
 function save() { localStorage.setItem(DB_KEY, JSON.stringify(db)); document.getElementById('hint').textContent = '✓ 已自動記憶 (' + new Date().toLocaleTimeString() + ')'; }
+window.addEventListener('click', () => { const m = document.getElementById('ctxMenu'); if (m) m.style.display = 'none'; });
 function renderBikeSel() { const sel = document.getElementById('bikeSel'); sel.innerHTML = ''; Object.keys(db.bikes).forEach(n => sel.add(new Option(n, n))); sel.value = db.curBike; }
-function onBikeChange() { db.curBike = document.getElementById('bikeSel').value; bindBike(); save(); renderTpsSel(); draw(); drawChart(); }
+function onBikeChange() { undoStack = new Array(); db.curBike = document.getElementById('bikeSel').value; bindBike(); save(); renderTpsSel(); renderLogSel(); draw(); drawChart(); }
 function addBike() {
-  const n = prompt('請輸入新車型名稱（例如：CB600F 或 HORNET）：');
-  if (!n || !n.trim()) return;
-  const k = n.trim();
-  if (db.bikes[k]) return alert('此車型名稱已存在！');
+  const n = prompt('請輸入新車型名稱（例如：CB600F 或 HORNET）：'); if (!n || !n.trim()) return;
+  const k = n.trim(); if (db.bikes[k]) return alert('此車型名稱已存在！');
   const copyCur = confirm('要複製目前車型的油圖與軸線作為範本嗎？\n按「確定」複製目前設定，按「取消」建立出廠預設表。');
   db.bikes[k] = copyCur ? JSON.parse(JSON.stringify(st)) : makeDefProfile();
-  db.bikes[k].meas = db.bikes[k].tps.map(() => db.bikes[k].rpm.map(() => null));
-  db.curBike = k; bindBike(); save(); renderBikeSel(); renderTpsSel(); draw();
+  db.bikes[k].logs = new Array(); db.bikes[k].masks = new Array();
+  undoStack = new Array(); db.curBike = k; bindBike(); save(); renderBikeSel(); renderTpsSel(); renderLogSel(); draw();
 }
 function renBike() {
-  const n = prompt('修改目前車型名稱為：', db.curBike);
-  if (!n || !n.trim() || n.trim() === db.curBike) return;
-  const k = n.trim();
-  if (db.bikes[k]) return alert('此車型名稱已存在！');
+  const n = prompt('修改目前車型名稱為：', db.curBike); if (!n || !n.trim() || n.trim() === db.curBike) return;
+  const k = n.trim(); if (db.bikes[k]) return alert('此車型名稱已存在！');
   db.bikes[k] = db.bikes[db.curBike]; delete db.bikes[db.curBike]; db.curBike = k; save(); renderBikeSel();
 }
 function delBike() {
   if (Object.keys(db.bikes).length <= 1) return alert('至少需要保留一個車型！');
   if (!confirm(`確定要刪除「${db.curBike}」嗎？`)) return;
-  delete db.bikes[db.curBike]; db.curBike = Object.keys(db.bikes).at(0); bindBike(); save(); renderBikeSel(); renderTpsSel(); draw();
+  delete db.bikes[db.curBike]; db.curBike = Object.keys(db.bikes).at(0); undoStack = new Array(); bindBike(); save(); renderBikeSel(); renderTpsSel(); renderLogSel(); draw();
 }
 function resetAll() { if(confirm('確定清除所有車型記憶並恢復出廠？')) { localStorage.removeItem(DB_KEY); location.reload(); } }
 function exportAll() {
   const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = 'DynoSport_全車型油圖庫_' + new Date().toISOString().slice(0,10) + '.json'; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'DynoSport_全車型油圖庫_' + new Date().toISOString().slice(0,10) + '.json'; a.click();
 }
 document.getElementById('cfgIn').onchange = e => {
   const f = e.target.files.item(0); if (!f) return;
@@ -259,18 +263,25 @@ document.getElementById('cfgIn').onchange = e => {
   r.onload = ev => {
     try {
       const s = JSON.parse(ev.target.result);
-      if (s && s.bikes && Object.keys(s.bikes).length) { db = Object.assign(db, s); bindBike(); save(); renderBikeSel(); renderTpsSel(); updateTabUI(); draw(); alert(`匯入成功！共載入 ${Object.keys(db.bikes).length} 組車型資料。`); }
+      if (s && s.bikes && Object.keys(s.bikes).length) { db = Object.assign(db, s); undoStack = new Array(); bindBike(); save(); renderBikeSel(); renderTpsSel(); renderLogSel(); updateTabUI(); updateInterpUI(); draw(); alert(`匯入成功！共載入 ${Object.keys(db.bikes).length} 組車型資料。`); }
       else alert('備份檔格式不正確！');
     } catch(err) { alert('無法讀取備份檔！'); }
   }; r.readAsText(f); e.target.value = '';
 };
-function clearMeas() { st.meas = st.tps.map(() => st.rpm.map(() => null)); save(); draw(); }
+
 function toggleSwap() { db.swapXY = !db.swapXY; sR = -1; sC = -1; save(); draw(); }
 function onSrcChange() { st.rpmSrc = document.getElementById('rpmSrcSel').value; save(); drawChart(); }
 function setTab(t) { db.tab = t; save(); updateTabUI(); draw(); }
 function updateTabUI() {
   Array.of('target','meas','pct','mult').forEach(k => document.getElementById('tab_'+k).classList.toggle('active', db.tab===k));
   document.getElementById('editBar').style.display = db.tab==='target' ? 'flex' : 'none';
+}
+function toggleInterp() { db.autoInterp = db.autoInterp === false ? true : false; updateInterpUI(); save(); draw(); }
+function updateInterpUI() {
+  const btn = document.getElementById('btnInterp'); if (!btn) return;
+  const on = db.autoInterp !== false;
+  btn.textContent = on ? '🪄 自動補間：開' : '🪄 自動補間：關';
+  btn.style.background = on ? '#512da8' : '#424242';
 }
 function renderTpsSel() {
   const sel = document.getElementById('tpsSel'); sel.innerHTML = '';
@@ -279,17 +290,87 @@ function renderTpsSel() {
   sel.value = st.curTpsIdx;
 }
 function onTpsChange() { st.curTpsIdx = parseInt(document.getElementById('tpsSel').value) || 0; save(); draw(); }
+
+function renderLogSel() {
+  const sel = document.getElementById('logSel'); sel.innerHTML = '';
+  if (!st.logs || !st.logs.length) { sel.add(new Option('尚無已存曲線（導入後自動保存）', '')); return; }
+  st.logs.forEach((lg, i) => sel.add(new Option(`TPS ${lg.tps}% ｜ ${lg.name} (${lg.pts.length}點)`, i)));
+}
+function onLogSelect() {
+  const idx = parseInt(document.getElementById('logSel').value);
+  if (isNaN(idx) || !st.logs.at(idx)) return;
+  const lg = st.logs.at(idx);
+  raw = lg.pts.map(p => ({ calc: p.r, engine: p.r, val: p.a }));
+  curFileName = lg.name;
+  document.getElementById('fTxt').innerHTML = `<b style="color:#81c784;">已調用紀錄：${lg.name} (綁定開度 ${lg.tps}%)</b>`;
+  const tIdx = st.tps.indexOf(lg.tps);
+  if (tIdx !== -1) { st.curTpsIdx = tIdx; renderTpsSel(); save(); draw(); }
+  drawChart();
+}
+function delLog() {
+  const idx = parseInt(document.getElementById('logSel').value);
+  if (isNaN(idx) || !st.logs.at(idx)) return;
+  const lg = st.logs.at(idx);
+  if (!confirm(`確定刪除曲線「TPS ${lg.tps}% ｜ ${lg.name}」嗎？`)) return;
+  pushUndo(); st.logs.splice(idx, 1);
+  st.masks = st.masks.filter(m => !m.startsWith(lg.tps + '_'));
+  renderLogSel(); save(); draw(); cloudPush(true);
+}
+function clearAllLogs() {
+  if (!st.logs || !st.logs.length) return alert('目前已無已存曲線！');
+  if (!confirm('確定要清空目前車型的「全部已存曲線」並重置實測表格嗎？')) return;
+  pushUndo(); st.logs = new Array(); st.masks = new Array();
+  renderLogSel(); save(); draw(); cloudPush(true);
+}
+function setMaskState(enableMask) {
+  document.getElementById('ctxMenu').style.display = 'none';
+  if (db.tab === 'target') return alert('請先切換到「實測、建議修正或乘數」分頁再設定遮罩！');
+  const sel = getSelected(); if (!sel.length) return alert('請先框選格子！');
+  pushUndo();
+  sel.forEach(({ t, m }) => {
+    const key = st.tps.at(t) + '_' + st.rpm.at(m), idx = st.masks.indexOf(key);
+    if (enableMask && idx === -1) st.masks.push(key);
+    if (!enableMask && idx !== -1) st.masks.splice(idx, 1);
+  });
+  save(); draw(); selRange(sR, sC, eR, eC);
+}
+function isCellMasked(tI, rI) { return st.masks && st.masks.includes(st.tps.at(tI) + '_' + st.rpm.at(rI)); }
+function getRawMeasAt(tI, rI) {
+  if (isCellMasked(tI, rI)) return null;
+  const tpsVal = st.tps.at(tI);
+  const lg = st.logs ? st.logs.find(l => l.tps === tpsVal) : null;
+  if (!lg || !lg.pts || !lg.pts.length) return null;
+  let sum = 0, cnt = 0;
+  lg.pts.forEach(p => {
+    let bIdx = 0, minD = Infinity;
+    st.rpm.forEach((t, idx) => { const d = Math.abs(p.r - t); if (d < minD) { minD = d; bIdx = idx; } });
+    if (bIdx === rI) { sum += p.a; cnt++; }
+  });
+  return cnt >= 1 ? (sum / cnt) : null;
+}
+function getDynamicMeas(tI, rI) {
+  const direct = getRawMeasAt(tI, rI);
+  if (direct !== null) return direct;
+  if (db.autoInterp === false) return null;
+  const curTps = st.tps.at(tI);
+  let lIdx = -1, lVal = null, rIdx = -1, rVal = null;
+  for (let i = tI - 1; i >= 0; i--) { if (st.tps.at(i) < curTps) { const v = getRawMeasAt(i, rI); if (v !== null) { lIdx = i; lVal = v; break; } } }
+  for (let i = tI + 1; i < st.tps.length; i++) { if (st.tps.at(i) > curTps) { const v = getRawMeasAt(i, rI); if (v !== null) { rIdx = i; rVal = v; break; } } }
+  if (lIdx !== -1 && rIdx !== -1) return lVal + ((curTps - st.tps.at(lIdx)) / (st.tps.at(rIdx) - st.tps.at(lIdx))) * (rVal - lVal);
+  return null;
+}
 function navGrid(e, r, c) {
   let nr = r, nc = c, mv = false;
   if (e.key==='ArrowRight') { nc++; mv=true; } else if (e.key==='ArrowLeft') { nc--; mv=true; } else if (e.key==='ArrowDown'||e.key==='Enter') { nr++; mv=true; } else if (e.key==='ArrowUp') { nr--; mv=true; }
   if (mv && document.getElementById('g_'+nr+'_'+nc)) { e.preventDefault(); nxtFocus = 'g_'+nr+'_'+nc; e.target.blur(); const el = document.getElementById(nxtFocus); if(el){el.focus();el.select();} }
 }
-function edTps(i, v) { const n = parseFloat(v); if (!isNaN(n) && n >= 0) { st.tps.splice(i, 1, n); save(); renderTpsSel(); draw(); } }
-function edRpm(i, v) { const n = parseInt(v); if (!isNaN(n) && n > 0) { st.rpm.splice(i, 1, n); save(); draw(); } }
-function edCell(tI, rI, v) { const n = parseFloat(v); if (!isNaN(n) && n > 0) { st.map.at(tI).splice(rI, 1, +n.toFixed(2)); save(); draw(); } }
+function edTps(i, v) { const n = parseFloat(v); if (!isNaN(n) && n >= 0) { pushUndo(); st.tps.splice(i, 1, n); save(); renderTpsSel(); draw(); } }
+function edRpm(i, v) { const n = parseInt(v); if (!isNaN(n) && n > 0) { pushUndo(); st.rpm.splice(i, 1, n); save(); draw(); } }
+function edCell(tI, rI, v) { const n = parseFloat(v); if (!isNaN(n) && n > 0) { pushUndo(); st.map.at(tI).splice(rI, 1, +n.toFixed(2)); save(); draw(); } }
 function modRC(type, dir) {
-  if (type==='tps') { if (dir>0) { st.tps.push(Math.min(100,(st.tps.at(-1)||90)+5)); st.map.push(st.rpm.map(()=>13.0)); st.meas.push(st.rpm.map(()=>null)); } else if (st.tps.length>1) { st.tps.pop(); st.map.pop(); st.meas.pop(); } }
-  else { if (dir>0) { st.rpm.push((st.rpm.at(-1)||10000)+500); st.map.forEach(r=>r.push(r.at(-1)||13.0)); st.meas.forEach(r=>r.push(null)); } else if (st.rpm.length>1) { st.rpm.pop(); st.map.forEach(r=>r.pop()); st.meas.forEach(r=>r.pop()); } }
+  pushUndo();
+  if (type==='tps') { if (dir>0) { st.tps.push(Math.min(100,(st.tps.at(-1)||90)+5)); st.map.push(st.rpm.map(()=>13.0)); } else if (st.tps.length>1) { st.tps.pop(); st.map.pop(); } }
+  else { if (dir>0) { st.rpm.push((st.rpm.at(-1)||10000)+500); st.map.forEach(r=>r.push(r.at(-1)||13.0)); } else if (st.rpm.length>1) { st.rpm.pop(); st.map.forEach(r=>r.pop()); } }
   save(); renderTpsSel(); draw();
 }
 window.onmouseup = () => { isDrag = false; };
@@ -299,14 +380,13 @@ function selRange(r1, c1, r2, c2) {
   document.querySelectorAll('#mapTbl td.cell').forEach(td => { const r=+td.dataset.r, c=+td.dataset.c; td.classList.toggle('sel', r>=minR&&r<=maxR&&c>=minC&&c<=maxC); });
 }
 function getSelected() { const l = new Array(); document.querySelectorAll('#mapTbl td.cell.sel').forEach(td => l.push({ t:+td.dataset.t, m:+td.dataset.m })); return l; }
-function applySet() { const v = parseFloat(document.getElementById('setVal').value), sel = getSelected(); if (isNaN(v)||v<=0||!sel.length) return; sel.forEach(({t,m})=>st.map.at(t).splice(m,1,+v.toFixed(2))); save(); draw(); selRange(sR,sC,eR,eC); }
-function applyDelta(d) { const sel = getSelected(); if (!sel.length) return alert('請先框選格子！'); sel.forEach(({t,m})=>st.map.at(t).splice(m,1,+(st.map.at(t).at(m)+d).toFixed(2))); save(); draw(); selRange(sR,sC,eR,eC); }
+function applySet() { const v = parseFloat(document.getElementById('setVal').value), sel = getSelected(); if (isNaN(v)||v<=0||!sel.length) return; pushUndo(); sel.forEach(({t,m})=>st.map.at(t).splice(m,1,+v.toFixed(2))); save(); draw(); selRange(sR,sC,eR,eC); }
+function applyDelta(d) { const sel = getSelected(); if (!sel.length) return alert('請先框選格子！'); pushUndo(); sel.forEach(({t,m})=>st.map.at(t).splice(m,1,+(st.map.at(t).at(m)+d).toFixed(2))); save(); draw(); selRange(sR,sC,eR,eC); }
 function applyRamp() {
   if (document.activeElement) document.activeElement.blur();
-  const sel = getSelected();
-  if (sel.length < 2) return alert('請先用滑鼠框選至少 2 格以上的範圍！');
-  const minR = Math.min(sR, eR), maxR = Math.max(sR, eR), minC = Math.min(sC, eC), maxC = Math.max(sC, eC);
-  const mode = document.getElementById('rampMode').value;
+  const sel = getSelected(); if (sel.length < 2) return alert('請先框選至少 2 格以上的範圍！');
+  pushUndo();
+  const minR = Math.min(sR,eR), maxR = Math.max(sR,eR), minC = Math.min(sC,eC), maxC = Math.max(sC,eC), mode = document.getElementById('rampMode').value;
   const getV = (r, c) => st.map.at(db.swapXY ? c : r).at(db.swapXY ? r : c);
   const setV = (r, c, v) => { const row = st.map.at(db.swapXY ? c : r); row.splice(db.swapXY ? r : c, 1, +v.toFixed(2)); };
   if (mode === 'v') {
@@ -319,40 +399,36 @@ function applyRamp() {
     const v00 = getV(minR, minC), v01 = getV(minR, maxC), v10 = getV(maxR, minC), v11 = getV(maxR, maxC);
     for (let r = minR; r <= maxR; r++) {
       const ty = maxR === minR ? 0 : (r - minR) / (maxR - minR);
-      for (let c = minC; c <= maxC; c++) {
-        const tx = maxC === minC ? 0 : (c - minC) / (maxC - minC);
-        setV(r, c, (1 - ty) * ((1 - tx) * v00 + tx * v01) + ty * ((1 - tx) * v10 + tx * v11));
-      }
+      for (let c = minC; c <= maxC; c++) { const tx = maxC === minC ? 0 : (c - minC) / (maxC - minC); setV(r, c, (1 - ty) * ((1 - tx) * v00 + tx * v01) + ty * ((1 - tx) * v10 + tx * v11)); }
     }
   }
   save(); draw(); selRange(sR, sC, eR, eC);
 }
 function applySmooth() {
   if (document.activeElement) document.activeElement.blur();
-  const sel = getSelected();
-  if (sel.length < 3) return alert('請框選要平滑修飾的區域！');
-  const minR = Math.min(sR, eR), maxR = Math.max(sR, eR), minC = Math.min(sC, eC), maxC = Math.max(sC, eC);
+  const sel = getSelected(); if (sel.length < 3) return alert('請框選要平滑修飾的區域！');
+  pushUndo();
+  const minR = Math.min(sR,eR), maxR = Math.max(sR,eR), minC = Math.min(sC,eC), maxC = Math.max(sC,eC);
   const maxGridR = db.swapXY ? st.rpm.length - 1 : st.tps.length - 1, maxGridC = db.swapXY ? st.tps.length - 1 : st.rpm.length - 1;
-  const getV = (r, c) => st.map.at(db.swapXY ? c : r).at(db.swapXY ? r : c);
-  const snap = new Array();
+  const getV = (r, c) => st.map.at(db.swapXY ? c : r).at(db.swapXY ? r : c), snap = new Array();
   for (let r = minR; r <= maxR; r++) {
     for (let c = minC; c <= maxC; c++) {
       let sum = 0, wSum = 0;
-      for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          const nr = r + dr, nc = c + dc;
-          if (nr >= 0 && nr <= maxGridR && nc >= 0 && nc <= maxGridC) { const w = (dr === 0 && dc === 0) ? 4 : ((dr === 0 || dc === 0) ? 2 : 1); sum += getV(nr, nc) * w; wSum += w; }
-        }
-      }
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const nr = r + dr, nc = c + dc; if (nr >= 0 && nr <= maxGridR && nc >= 0 && nc <= maxGridC) { const w = (dr === 0 && dc === 0) ? 4 : ((dr === 0 || dc === 0) ? 2 : 1); sum += getV(nr, nc) * w; wSum += w; } }
       snap.push({ r, c, v: +(sum / wSum).toFixed(2) });
     }
   }
   snap.forEach(p => { const row = st.map.at(db.swapXY ? p.c : p.r); row.splice(db.swapXY ? p.r : p.c, 1, p.v); });
   save(); draw(); selRange(sR, sC, eR, eC);
 }
-function getCellDisp(tI, rI) {
-  const tV = st.map.at(tI).at(rI), mV = st.meas.at(tI) ? st.meas.at(tI).at(rI) : null;
+function getCellDisp(tI, rI, forCopy) {
+  const tV = st.map.at(tI).at(rI);
   if (db.tab==='target') return { txt: Number.isInteger(tV*10) ? tV.toFixed(1) : tV.toFixed(2), cls: '' };
+  if (isCellMasked(tI, rI)) {
+    if (forCopy) return { txt: db.tab==='meas' ? '-' : (db.tab==='pct' ? '0.0' : '1.000'), cls: '' };
+    return { txt: 'X', cls: 'masked' };
+  }
+  const mV = getDynamicMeas(tI, rI);
   if (mV===null||mV===undefined) return { txt: db.tab==='meas'?'-':(db.tab==='pct'?'0.0':'1.000'), cls: 'dim' };
   if (db.tab==='meas') return { txt: mV.toFixed(2), cls: '' };
   const pct = ((mV - tV) / tV) * 100, cls = pct > 0.5 ? 'add' : (pct < -0.5 ? 'cut' : '');
@@ -377,12 +453,19 @@ function draw() {
     inpL.onkeydown = e => navGrid(e, rI, -1); inpL.onchange = e => db.swapXY ? edRpm(rI, e.target.value) : edTps(rI, e.target.value);
     tdL.appendChild(inpL);
     xArr.forEach((_, cI) => {
-      const tI = db.swapXY ? cI : rI, mI = db.swapXY ? rI : cI, td = tr.insertCell(), d = getCellDisp(tI, mI);
+      const tI = db.swapXY ? cI : rI, mI = db.swapXY ? rI : cI, td = tr.insertCell(), d = getCellDisp(tI, mI, false);
       td.className = 'cell ' + d.cls; td.dataset.r = rI; td.dataset.c = cI; td.dataset.t = tI; td.dataset.m = mI;
       if (db.swapXY && cI===st.curTpsIdx) { td.style.borderLeft = '2px solid #4fc3f7'; td.style.borderRight = '2px solid #4fc3f7'; }
       if (!db.swapXY && rI===st.curTpsIdx) { td.style.borderTop = '2px solid #4fc3f7'; td.style.borderBottom = '2px solid #4fc3f7'; }
-      td.onmousedown = () => { isDrag=true; sR=rI; sC=cI; eR=rI; eC=cI; selRange(sR,sC,eR,eC); };
+      td.onmousedown = e => { if (e.button === 2) return; isDrag=true; sR=rI; sC=cI; eR=rI; eC=cI; selRange(sR,sC,eR,eC); };
       td.onmouseenter = () => { if(isDrag){ eR=rI; eC=cI; selRange(sR,sC,eR,eC); } };
+      td.oncontextmenu = e => {
+        if (db.tab === 'target') return;
+        e.preventDefault();
+        if (!td.classList.contains('sel')) { sR=rI; sC=cI; eR=rI; eC=cI; selRange(sR,sC,eR,eC); }
+        const m = document.getElementById('ctxMenu');
+        m.style.left = e.clientX + 'px'; m.style.top = e.clientY + 'px'; m.style.display = 'block';
+      };
       if (db.tab==='target') {
         const ci = document.createElement('input'); ci.className = 'c-in'; ci.id = 'g_'+rI+'_'+cI; ci.value = d.txt;
         ci.onkeydown = e => navGrid(e, rI, cI); ci.onchange = e => edCell(tI, mI, e.target.value);
@@ -397,134 +480,140 @@ function draw() {
 function copySel(silent) {
   if (sR===-1||sC===-1) { if(!silent) alert('請先框選格子！'); return; }
   const minR=Math.min(sR,eR), maxR=Math.max(sR,eR), minC=Math.min(sC,eC), maxC=Math.max(sC,eC), out = new Array();
-  for (let r=minR; r<=maxR; r++) { const row = new Array(); for (let c=minC; c<=maxC; c++) row.push(getCellDisp(db.swapXY?c:r, db.swapXY?r:c).txt); out.push(row.join('\t')); }
+  for (let r=minR; r<=maxR; r++) { const row = new Array(); for (let c=minC; c<=maxC; c++) row.push(getCellDisp(db.swapXY?c:r, db.swapXY?r:c, true).txt); out.push(row.join('\t')); }
   navigator.clipboard.writeText(out.join('\n')).then(() => { if(!silent) alert('已複製！可直接貼入 WinOLS'); });
 }
 const dz = document.getElementById('drop');
 dz.ondragover = e => { e.preventDefault(); dz.style.borderColor = '#4fc3f7'; };
 dz.ondragleave = () => dz.style.borderColor = '#555';
-dz.ondrop = e => { e.preventDefault(); dz.style.borderColor = '#555'; if(e.dataTransfer.files.length) loadF(e.dataTransfer.files.item(0)); };
-document.getElementById('fIn').onchange = e => { if(e.target.files.length) loadF(e.target.files.item(0)); };
-
+dz.ondrop = e => {
+  e.preventDefault(); dz.style.borderColor = '#555';
+  const files = Array.from(e.dataTransfer.files);
+  if (files.length === 1) loadF(files.at(0)); else if (files.length > 1) loadBatch(files);
+};
+document.getElementById('fIn').onchange = e => {
+  const files = Array.from(e.target.files);
+  if (files.length === 1) loadF(files.at(0)); else if (files.length > 1) loadBatch(files);
+  e.target.value = '';
+};
 function autoMatchBike(textStr) {
   const upper = textStr.toUpperCase();
   const matched = Object.keys(db.bikes).find(k => k !== '預設車型' && upper.includes(k.toUpperCase()));
-  if (matched && matched !== db.curBike) { db.curBike = matched; bindBike(); save(); renderBikeSel(); renderTpsSel(); draw(); return matched; }
+  if (matched && matched !== db.curBike) { undoStack = new Array(); db.curBike = matched; bindBike(); save(); renderBikeSel(); renderTpsSel(); renderLogSel(); draw(); return matched; }
   return null;
 }
 function autoMatchTps(fileName) {
-  const m = fileName.match(/(?:^|[^a-zA-Z0-9])T(\d+(?:\.\d+)?)(?:[^a-zA-Z0-9]|$)/i);
-  if (!m) return null;
+  const m = fileName.match(/(?:^|[^a-zA-Z0-9])T(\d+(?:\.\d+)?)(?:[^a-zA-Z0-9]|$)/i); if (!m) return null;
   const val = parseFloat(m.at(1)), idx = st.tps.indexOf(val);
   if (idx !== -1) { st.curTpsIdx = idx; renderTpsSel(); save(); draw(); return val; }
   return null;
 }
 function loadF(f) {
+  curFileName = f.name;
   const autoName = autoMatchBike(f.name), autoTps = autoMatchTps(f.name);
   let msg = `<b style="color:#81c784;">已載入：${f.name}</b>`;
   if (autoName) msg += `<br><span style="color:#ffd54f;font-size:12px;">✨ 自動切換車型：【${autoName}】</span>`;
   if (autoTps !== null) msg += `<br><span style="color:#81d4fa;font-size:12px;">🎯 自動預選開度：【${autoTps}%】（可手動改選）</span>`;
   document.getElementById('fTxt').innerHTML = msg;
   const r = new FileReader();
-  if (f.name.toLowerCase().endsWith('.spx')) { r.onload = ev => parseSpx(ev.target.result); r.readAsArrayBuffer(f); }
-  else { r.onload = ev => parseCsv(ev.target.result); r.readAsText(f); }
+  if (f.name.toLowerCase().endsWith('.spx')) { r.onload = ev => { raw = parseRawBuf(f.name, ev.target.result); drawChart(); }; r.readAsArrayBuffer(f); }
+  else { r.onload = ev => { const an = autoMatchBike(ev.target.result.slice(0,300)); if(an) document.getElementById('fTxt').innerHTML += `<br><span style="color:#ffd54f;font-size:12px;">✨ 自動切換車型：【${an}】</span>`; raw = parseRawBuf(f.name, ev.target.result); drawChart(); }; r.readAsText(f); }
 }
-function parseSpx(buf) {
-  const bytes = new Uint8Array(buf);
-  let hIdx = -1;
-  for (let i=0; i<bytes.length-1; i++) if (bytes.at(i)===0x0A && bytes.at(i+1)===0x23) { hIdx = i+1; break; }
-  if (hIdx===-1) return alert('SPX 格式錯誤！');
-  const hdr = new TextDecoder('latin1').decode(bytes.slice(0, hIdx));
-  const len = parseInt((hdr.match(/length=(\d+)/) || Array.of(0,0)).at(1));
-  const chList = new Array();
-  hdr.split(/\r?\n/).forEach(l => { if (l.startsWith('channel_info=')) chList.push((l.substring(13).split('|').at(1)||'').trim()); });
-  const view = new DataView(buf), cIdx = chList.indexOf('Calc RPM'), eIdx = chList.indexOf('Engine'), aIdx = chList.indexOf('LAMBDA 1 (AN-1)');
-  let dStart = -1;
-  for (let off = 1; off <= 32; off++) {
-    let okCnt = 0;
-    for (let s = 1; s <= 4; s++) {
-      const idx = Math.floor((len * s) / 5);
-      const posR = hIdx + off + (cIdx * len + idx) * 4, posA = hIdx + off + (aIdx * len + idx) * 4;
-      if (posR + 4 < bytes.length && posA + 4 < bytes.length) {
-        const rv = view.getFloat32(posR, true), av = view.getFloat32(posA, true);
-        if (rv > 800 && rv < 22000 && av > 7 && av < 25) okCnt++;
+function parseRawBuf(name, bufOrTxt) {
+  const out = new Array();
+  if (name.toLowerCase().endsWith('.spx')) {
+    const bytes = new Uint8Array(bufOrTxt); let hIdx = -1;
+    for (let i=0; i<bytes.length-1; i++) if (bytes.at(i)===0x0A && bytes.at(i+1)===0x23) { hIdx = i+1; break; }
+    if (hIdx===-1) return out;
+    const hdr = new TextDecoder('latin1').decode(bytes.slice(0, hIdx)), len = parseInt((hdr.match(/length=(\d+)/) || Array.of(0,0)).at(1)), chList = new Array();
+    hdr.split(/\r?\n/).forEach(l => { if (l.startsWith('channel_info=')) chList.push((l.substring(13).split('|').at(1)||'').trim()); });
+    const view = new DataView(bufOrTxt), cIdx = chList.indexOf('Calc RPM'), eIdx = chList.indexOf('Engine'), aIdx = chList.indexOf('LAMBDA 1 (AN-1)');
+    let dStart = -1;
+    for (let off = 1; off <= 32; off++) {
+      let okCnt = 0;
+      for (let s = 1; s <= 4; s++) {
+        const idx = Math.floor((len * s) / 5), posR = hIdx + off + (cIdx * len + idx) * 4, posA = hIdx + off + (aIdx * len + idx) * 4;
+        if (posR + 4 < bytes.length && posA + 4 < bytes.length) { const rv = view.getFloat32(posR, true), av = view.getFloat32(posA, true); if (rv > 800 && rv < 22000 && av > 7 && av < 25) okCnt++; }
       }
+      if (okCnt >= 3) { dStart = hIdx + off; break; }
     }
-    if (okCnt >= 3) { dStart = hIdx + off; break; }
-  }
-  if (dStart === -1) dStart = bytes.length - (chList.length * len * 4);
-  raw = new Array();
-  for (let i=0; i<len; i++) {
-    const cV = cIdx!==-1 ? view.getFloat32(dStart + (cIdx*len + i)*4, true) : 0;
-    const eV = eIdx!==-1 ? view.getFloat32(dStart + (eIdx*len + i)*4, true) : cV;
-    const aV = aIdx!==-1 ? view.getFloat32(dStart + (aIdx*len + i)*4, true) : 0;
-    raw.push({ calc: cV, engine: eV, val: aV });
-  }
-  drawChart();
-}
-function parseCsv(txt) {
-  const autoName = autoMatchBike(txt.slice(0, 300));
-  if (autoName) document.getElementById('fTxt').innerHTML += `<br><span style="color:#ffd54f;font-size:12px;">✨ 自動切換車型：【${autoName}】</span>`;
-  const lines = txt.split(/\r?\n/).filter(l => l.trim());
-  let sIdx = 0, rCol = 1, lCol = 2;
-  for (let i=0; i<Math.min(10,lines.length); i++) {
-    if (/rpm|轉速|engine|lambda|afr/i.test(lines.at(i))) {
-      const sep = lines.at(i).includes('\t') ? '\t' : (lines.at(i).includes(';') ? ';' : ',');
-      lines.at(i).split(sep).forEach((c, idx) => { if (/rpm|轉速|engine|calc/i.test(c)) rCol=idx; if (/lambda|afr/i.test(c)) lCol=idx; });
-      sIdx = i + 1; break;
+    if (dStart === -1) dStart = bytes.length - (chList.length * len * 4);
+    for (let i=0; i<len; i++) out.push({ calc: cIdx!==-1?view.getFloat32(dStart+(cIdx*len+i)*4,true):0, engine: eIdx!==-1?view.getFloat32(dStart+(eIdx*len+i)*4,true):0, val: aIdx!==-1?view.getFloat32(dStart+(aIdx*len+i)*4,true):0 });
+  } else {
+    const lines = bufOrTxt.split(/\r?\n/).filter(l => l.trim()); let sIdx = 0, rCol = 1, lCol = 2;
+    for (let i=0; i<Math.min(10,lines.length); i++) {
+      if (/rpm|轉速|engine|lambda|afr/i.test(lines.at(i))) { const sep = lines.at(i).includes('\t') ? '\t' : (lines.at(i).includes(';') ? ';' : ','); lines.at(i).split(sep).forEach((c, idx) => { if (/rpm|轉速|engine|calc/i.test(c)) rCol=idx; if (/lambda|afr/i.test(c)) lCol=idx; }); sIdx = i + 1; break; }
     }
+    for (let i=sIdx; i<lines.length; i++) { const sep = lines.at(i).includes('\t') ? '\t' : (lines.at(i).includes(';') ? ';' : ','); const n = lines.at(i).split(sep).map(v => parseFloat(v.trim())); if (n.length>=3 && !isNaN(n.at(rCol)) && !isNaN(n.at(lCol))) out.push({ calc: n.at(rCol), engine: n.at(rCol), val: n.at(lCol) }); }
   }
-  raw = new Array();
-  for (let i=sIdx; i<lines.length; i++) {
-    const sep = lines.at(i).includes('\t') ? '\t' : (lines.at(i).includes(';') ? ';' : ',');
-    const n = lines.at(i).split(sep).map(v => parseFloat(v.trim()));
-    if (n.length>=3 && !isNaN(n.at(rCol)) && !isNaN(n.at(lCol))) raw.push({ calc: n.at(rCol), engine: n.at(rCol), val: n.at(lCol) });
-  }
-  drawChart();
+  return out;
 }
-function getPullPts() {
-  if (!raw.length) return new Array();
-  const key = st.rpmSrc==='engine' ? 'engine' : 'calc';
-  let maxR = -1, pIdx = raw.length - 1;
-  raw.forEach((d, i) => { if (d[key] > maxR && d[key] < 20000) { maxR = d[key]; pIdx = i; } });
-  const pts = new Array();
+function extractCompactPts(rawArr) {
+  if (!rawArr.length) return new Array();
+  const key = st.rpmSrc==='engine' ? 'engine' : 'calc'; let maxR = -1, pIdx = rawArr.length - 1;
+  rawArr.forEach((d, i) => { if (d[key] > maxR && d[key] < 20000) { maxR = d[key]; pIdx = i; } });
+  const buckets = new Map();
   for (let i=0; i<=pIdx; i++) {
-    const afr = raw.at(i).val > 3 ? raw.at(i).val : raw.at(i).val * 14.7;
-    if (raw.at(i)[key] > 1000 && afr >= 8 && afr <= 20) pts.push({ r: raw.at(i)[key], a: afr });
+    const rVal = rawArr.at(i)[key], afr = rawArr.at(i).val > 3 ? rawArr.at(i).val : rawArr.at(i).val * 14.7;
+    if (rVal > 1000 && afr >= 8 && afr <= 20) {
+      const bKey = Math.round(rVal / 100) * 100;
+      const cur = buckets.get(bKey) || { sumR: 0, sumA: 0, cnt: 0 };
+      cur.sumR += rVal; cur.sumA += afr; cur.cnt++;
+      buckets.set(bKey, cur);
+    }
   }
-  return pts;
+  return Array.from(buckets.values()).map(b => ({ r: Math.round(b.sumR / b.cnt), a: +(b.sumA / b.cnt).toFixed(3) })).sort((x, y) => x.r - y.r);
 }
 function drawChart() {
   const cvs = document.getElementById('cvs'), ctx = cvs.getContext('2d'), w = cvs.width, h = cvs.height;
   ctx.clearRect(0, 0, w, h); ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 1;
   for (let y=25; y<h-15; y+=30) { ctx.beginPath(); ctx.moveTo(35,y); ctx.lineTo(w-15,y); ctx.stroke(); }
-  const pts = getPullPts();
+  const pts = extractCompactPts(raw);
   if (!pts.length) { ctx.fillStyle = '#666'; ctx.font = '14px Microsoft JhengHei'; ctx.fillText('尚未載入有效曲線數據（請丟入 .spx 或 .csv 檔）', 140, 80); return; }
   const minR = Math.floor(Math.min(...pts.map(p=>p.r))/1000)*1000, maxR = Math.ceil(Math.max(...pts.map(p=>p.r))/1000)*1000;
-  document.getElementById('infoTxt').textContent = `有效加速點：${pts.length} 筆｜轉速範圍：${Math.round(Math.min(...pts.map(p=>p.r)))} ~ ${Math.round(Math.max(...pts.map(p=>p.r)))} RPM`;
+  document.getElementById('infoTxt').textContent = `精簡曲線點：${pts.length} 筆｜轉速範圍：${pts.at(0).r} ~ ${pts.at(-1).r} RPM`;
   ctx.fillStyle = '#888'; ctx.font = '11px sans-serif';
-  for (let r = minR; r <= maxR; r += 1000) {
-    const x = 35 + ((r - minR) / Math.max(1000, maxR - minR)) * (w - 50);
-    ctx.beginPath(); ctx.moveTo(x, 15); ctx.lineTo(x, h-18); ctx.stroke(); ctx.fillText((r/1000) + 'k', x - 8, h - 4);
-  }
+  for (let r = minR; r <= maxR; r += 1000) { const x = 35 + ((r - minR) / Math.max(1000, maxR - minR)) * (w - 50); ctx.beginPath(); ctx.moveTo(x, 15); ctx.lineTo(x, h-18); ctx.stroke(); ctx.fillText((r/1000) + 'k', x - 8, h - 4); }
   ctx.strokeStyle = '#ffca28'; ctx.lineWidth = 2; ctx.beginPath();
-  pts.forEach((p, i) => {
-    const x = 35 + ((p.r - minR) / Math.max(1000, maxR - minR)) * (w - 50);
-    const y = h - 20 - ((Math.min(16, Math.max(10, p.a)) - 10) / 6) * (h - 35);
-    if (i===0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  });
+  pts.forEach((p, i) => { const x = 35 + ((p.r - minR) / Math.max(1000, maxR - minR)) * (w - 50), y = h - 20 - ((Math.min(16, Math.max(10, p.a)) - 10) / 6) * (h - 35); if (i===0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
   ctx.stroke(); ctx.fillStyle = '#aaa'; ctx.fillText('16', 12, 22); ctx.fillText('13', 12, 78); ctx.fillText('10', 12, 132);
 }
 function applyToTable() {
-  const pts = getPullPts();
-  if (!pts.length) return alert('目前沒有有效的曲線數據可導入！');
-  const bins = st.rpm.map(() => ({ sum: 0, cnt: 0 }));
-  pts.forEach(p => {
-    let bIdx = 0, minD = Infinity;
-    st.rpm.forEach((t, idx) => { const d = Math.abs(p.r - t); if (d < minD) { minD = d; bIdx = idx; } });
-    bins.at(bIdx).sum += p.a; bins.at(bIdx).cnt++;
+  const pts = extractCompactPts(raw); if (!pts.length) return alert('目前沒有有效的曲線數據可導入！');
+  const tpsVal = st.tps.at(st.curTpsIdx), existIdx = st.logs.findIndex(l => l.tps === tpsVal);
+  if (existIdx !== -1 && !confirm(`開度 ${tpsVal}% 已有舊曲線（${st.logs.at(existIdx).name}），是否直接取代覆蓋？`)) return;
+  pushUndo(); st.masks = st.masks.filter(m => !m.startsWith(tpsVal + '_'));
+  const entry = { tps: tpsVal, name: curFileName, pts: pts };
+  if (existIdx !== -1) st.logs.splice(existIdx, 1, entry); else st.logs.push(entry);
+  st.logs.sort((a, b) => a.tps - b.tps); renderLogSel();
+  document.getElementById('logSel').value = st.logs.findIndex(l => l.tps === tpsVal);
+  save(); setTab('pct'); cloudPush(true);
+}
+async function loadBatch(files) {
+  autoMatchBike(files.at(0).name);
+  const validList = new Array(), reportLines = new Array();
+  for (const f of files) {
+    const m = f.name.match(/(?:^|[^a-zA-Z0-9])T(\d+(?:\.\d+)?)(?:[^a-zA-Z0-9]|$)/i);
+    const tpsVal = m ? parseFloat(m.at(1)) : null;
+    if (tpsVal === null || !st.tps.includes(tpsVal)) { reportLines.push(`⚠️ ${f.name} ➔ 無有效 Txx 開度（略過）`); continue; }
+    const data = f.name.toLowerCase().endsWith('.spx') ? await f.arrayBuffer() : await f.text();
+    const pts = extractCompactPts(parseRawBuf(f.name, data));
+    if (!pts.length) { reportLines.push(`⚠️ ${f.name} ➔ 無法讀取曲線數據（略過）`); continue; }
+    const isOver = st.logs.some(l => l.tps === tpsVal);
+    reportLines.push(`✅ ${f.name} ➔ TPS ${tpsVal}%（${isOver ? '覆蓋舊檔' : '新增'}，${pts.length}點）`);
+    validList.push({ tps: tpsVal, name: f.name, pts: pts });
+  }
+  if (!validList.length) return alert('批次檔案中沒有可對應的 Txx 有效曲線：\n\n' + reportLines.join('\n'));
+  if (!confirm(`目前車型：【${db.curBike}】\n偵測到 ${files.length} 個檔案，結果如下：\n\n${reportLines.join('\n')}\n\n確認將 ${validList.length} 條有效曲線全部導入並同步雲端嗎？`)) return;
+  pushUndo();
+  validList.forEach(item => {
+    st.masks = st.masks.filter(m => !m.startsWith(item.tps + '_'));
+    const existIdx = st.logs.findIndex(l => l.tps === item.tps);
+    if (existIdx !== -1) st.logs.splice(existIdx, 1, item); else st.logs.push(item);
   });
-  st.meas.splice(st.curTpsIdx, 1, st.rpm.map((_, i) => bins.at(i).cnt >= 2 ? (bins.at(i).sum / bins.at(i).cnt) : null));
+  st.logs.sort((a, b) => a.tps - b.tps); renderLogSel();
+  const lastIdx = st.logs.findIndex(l => l.tps === validList.at(-1).tps);
+  if (lastIdx !== -1) { document.getElementById('logSel').value = lastIdx; onLogSelect(); }
   save(); setTab('pct'); cloudPush(true);
 }
 </script>
