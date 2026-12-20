@@ -374,6 +374,28 @@ function modRC(type, dir) {
   save(); renderTpsSel(); draw();
 }
 window.onmouseup = () => { isDrag = false; };
+let dragScrollTimer = null, lastMouseX = 0, lastMouseY = 0;
+window.addEventListener('mousemove', e => {
+  lastMouseX = e.clientX; lastMouseY = e.clientY;
+  if (!isDrag) { clearInterval(dragScrollTimer); dragScrollTimer = null; return; }
+  if (!dragScrollTimer) {
+    dragScrollTimer = setInterval(() => {
+      if (!isDrag) { clearInterval(dragScrollTimer); dragScrollTimer = null; return; }
+      const margin = 60, speed = 18;
+      if (lastMouseY > window.innerHeight - margin) window.scrollBy(0, speed);
+      else if (lastMouseY < margin) window.scrollBy(0, -speed);
+      const wrap = document.getElementById('mapTbl');
+      if (wrap) {
+        const rect = wrap.getBoundingClientRect();
+        if (lastMouseX > rect.right - margin) wrap.scrollLeft += speed;
+        else if (lastMouseX < rect.left + margin) wrap.scrollLeft -= speed;
+      }
+      const el = document.elementFromPoint(lastMouseX, lastMouseY);
+      const td = el ? el.closest('td.cell') : null;
+      if (td) { eR = +td.dataset.r; eC = +td.dataset.c; selRange(sR, sC, eR, eC); }
+    }, 30);
+  }
+});
 document.addEventListener('keydown', e => { if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='c') copySel(true); });
 function selRange(r1, c1, r2, c2) {
   const minR = Math.min(r1,r2), maxR = Math.max(r1,r2), minC = Math.min(c1,c2), maxC = Math.max(c1,c2);
