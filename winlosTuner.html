@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>DynoSport 雲端同步版 2D 油圖工作台</title>
+<style>
+  * { box-sizing: border-box; font-family: "Microsoft JhengHei", sans-serif; }
+  body { background: #121212; color: #f0f0f0; max-width: 1280px; margin: 15px auto; padding: 0 15px; user-select: none; }
+  .box { background: #1e1e1e; border: 1px solid #333; border-radius: 10px; padding: 15px; margin-bottom: 15px; }
+  .title { font-size: 16px; font-weight: bold; color: #4fc3f7; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .badge { background: #0288d1; color: #fff; padding: 2px 8px; border-radius: 12px; font-size: 13px; }
+  .top-grid { display: flex; gap: 15px; flex-wrap: wrap; align-items: stretch; }
+  .drop { border: 2px dashed #555; border-radius: 8px; padding: 14px; text-align: center; background: #181818; cursor: pointer; flex: 1; min-width: 240px; display: flex; flex-direction: column; justify-content: center; }
+  .drop:hover { border-color: #4fc3f7; background: #222a30; }
+  .chart-box { flex: 2; min-width: 340px; background: #141414; border: 1px solid #333; border-radius: 8px; padding: 8px; }
+  canvas { width: 100%; height: 150px; display: block; }
+  .ctrl-box { background: #252525; padding: 12px; border-radius: 8px; border: 1px solid #444; display: flex; flex-direction: column; gap: 8px; justify-content: center; min-width: 230px; }
+  .wrap { overflow-x: auto; margin-top: 8px; padding-bottom: 6px; }
+  table { border-collapse: collapse; width: 100%; text-align: center; font-size: 13px; }
+  th, td { border: 1px solid #3a3a3a; padding: 3px 2px; min-width: 62px; }
+  th { background: #282828; color: #4fc3f7; font-weight: bold; }
+  td.lbl, th.lbl { background: #252525; text-align: left; padding-left: 8px; font-weight: bold; min-width: 110px; position: sticky; left: 0; z-index: 2; color: #ddd; }
+  td.cell { background: #222; color: #ffd54f; font-weight: bold; padding: 4px 2px; }
+  td.cell.sel { background: #1565c0 !important; border: 1px solid #64b5f6; }
+  .c-in, .ax-in { width: 54px; background: transparent; color: #ffd54f; border: 1px solid transparent; text-align: center; font-weight: bold; font-size: 13px; padding: 3px 1px; border-radius: 3px; user-select: text; }
+  .ax-in { color: #4fc3f7; }
+  .c-in:focus { background: #141414; border-color: #ffd54f; outline: none; }
+  .ax-in:hover, .ax-in:focus { background: #141414; border-color: #4fc3f7; outline: none; }
+  td.cell.sel .c-in { color: #fff; }
+  .add { color: #ff8a80 !important; }
+  .cut { color: #80cbc4 !important; }
+  .dim { color: #555 !important; font-weight: normal !important; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  button { border: none; padding: 7px 12px; border-radius: 5px; font-size: 13px; font-weight: bold; cursor: pointer; color: #fff; background: #424242; }
+  button:hover { background: #555; }
+  .tab-btn { padding: 8px 14px; font-size: 14px; background: #2c2c2c; border: 1px solid #444; }
+  .tab-btn.active { background: #0288d1; border-color: #4fc3f7; }
+  .btn-g { background: #2e7d32; }
+  .btn-b { background: #0277bd; }
+  .btn-r { background: #8e2424; }
+  input[type="text"].box-in, select { background: #2c2c2c; color: #fff; border: 1px solid #555; border-radius: 4px; padding: 5px 8px; font-size: 13px; font-weight: bold; user-select: text; }
+</style>
+</head>
+<body>
+<div class="box" style="background:#18222c;border-color:#0277bd;padding:10px 15px;">
+  <div class="bar" style="margin-top:0;">
+    <span class="badge" style="background:#00838f;">☁️ 雲端同步</span>
+    <button onclick="setCloudKey()" style="background:#37474f;">🔑 設定雲端金鑰</button>
+    <button onclick="cloudPush(false)" style="background:#0277bd;">⬆️ 手動上傳雲端</button>
+    <button onclick="cloudPull(false)" style="background:#2e7d32;">⬇️ 從雲端抓最新數據</button>
+    <span id="cloudStatus" style="font-size:13px;color:#81d4fa;margin-left:auto;">尚未綁定雲端金鑰（請先點左側設定）</span>
+  </div>
+</div>
+
+<div class="box">
+  <div class="title"><span class="badge">步驟 1</span> 丟入檔案 & 預覽空燃比曲線 <span id="hint" style="font-size:12px;color:#81c784;margin-left:auto;">✓ 自動記憶已開啟</span></div>
+  <div class="top-grid">
+    <div class="drop" id="drop" onclick="document.getElementById('fIn').click()">
+      <div id="fTxt" style="font-size:14px;color:#bbb;">點擊選檔，或把 <b>.spx / .csv</b> 拖進來</div>
+      <div id="infoTxt" style="font-size:12px;color:#81d4fa;margin-top:6px;">支援 SportDyno V4 (.spx) 與 CSV（自動比對車型與 Txx 開度）</div>
+    </div>
+    <div class="chart-box"><canvas id="cvs" width="600" height="150"></canvas></div>
+    <div class="ctrl-box">
+      <div><label style="font-size:13px;color:#81d4fa;font-weight:bold;">轉速來源：</label><select id="rpmSrcSel" onchange="onSrcChange()" style="width:100%;margin-top:3px;"><option value="calc">計算轉速 (Calc RPM)</option><option value="engine">引擎點火 (Engine)</option></select></div>
+      <div><label style="font-size:13px;color:#ffd54f;font-weight:bold;">對應開度 (TPS)：</label><select id="tpsSel" onchange="onTpsChange()" style="width:100%;margin-top:3px;"></select></div>
+      <button class="btn-g" onclick="applyToTable()" style="width:100%;padding:9px;">⬇️ 確認曲線，導入並同步雲端</button>
+    </div>
+  </div>
+  <input type="file" id="fIn" accept=".spx,.csv,.txt" style="display:none;">
+  <input type="file" id="cfgIn" accept=".json" style="display:none;">
+</div>
+
+<div class="box">
+  <div class="title" style="margin-bottom:10px;background:#252525;padding:10px 12px;border-radius:8px;border:1px solid #444;">
+    <span class="badge">車型庫</span>
+    <select id="bikeSel" onchange="onBikeChange()" style="font-size:15px;color:#ffd54f;min-width:170px;"></select>
+    <button class="btn-b" onclick="addBike()">+ 新增車型</button>
+    <button onclick="renBike()">✏️ 改名</button>
+    <button onclick="delBike()" style="background:#6d2020;">🗑️ 刪除</button>
+    <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;">
+      <button onclick="exportAll()" style="background:#00695c;">💾 匯出備份</button>
+      <button onclick="document.getElementById('cfgIn').click()" style="background:#37474f;">📂 匯入備份</button>
+      <button class="btn-r" onclick="resetAll()">恢復出廠</button>
+    </div>
+  </div>
+
+  <div class="bar" style="margin-top:0;padding-bottom:8px;border-bottom:1px solid #333;">
+    <button class="tab-btn active" id="tab_target" onclick="setTab('target')">🎯 目標空燃比</button>
+    <button class="tab-btn" id="tab_meas" onclick="setTab('meas')">📊 實測空燃比</button>
+    <button class="tab-btn" id="tab_pct" onclick="setTab('pct')">🔧 建議修正 (%)</button>
+    <button class="tab-btn" id="tab_mult" onclick="setTab('mult')">✖️ 建議乘數 (×)</button>
+    <button class="btn-g" onclick="copySel()" style="margin-left:auto;">📋 複製框選 (Ctrl+C)</button>
+    <button onclick="clearMeas()" style="background:#5d4037;">🧹 清除實測</button>
+  </div>
+  <div id="editBar" style="flex-direction:column;align-items:flex-start;">
+    <div class="bar">
+      <span style="font-size:13px;color:#aaa;">框選修改：</span>
+      <input type="text" class="box-in" id="setVal" placeholder="AFR (如13.2)" style="width:105px;color:#ffd54f;" onkeydown="if(event.key==='Enter')applySet()">
+      <button class="btn-b" onclick="applySet()">設定</button>
+      <button onclick="applyDelta(0.1)">+0.1</button><button onclick="applyDelta(-0.1)">-0.1</button>
+      <button onclick="applyDelta(0.5)">+0.5</button><button onclick="applyDelta(-0.5)">-0.5</button>
+      <select id="rampMode" style="background:#37474f;color:#ffcc80;border:1px solid #ef6c00;padding:6px;">
+        <option value="2d">2D 雙向斜坡 (四角)</option>
+        <option value="v">純直向斜坡 (每欄各自上下)</option>
+        <option value="h">純橫向斜坡 (每列各自左右)</option>
+      </select>
+      <button onclick="applyRamp()" style="background:#ef6c00;">📐 執行斜坡</button>
+      <button onclick="applySmooth()" style="background:#00838f;">🌊 平滑濾波</button>
+    </div>
+    <div class="bar">
+      <span style="font-size:13px;color:#aaa;">軸線與欄位：</span>
+      <button onclick="toggleSwap()" style="background:#6a1b9a;">🔄 互換 X/Y 軸</button>
+      <button onclick="modRC('tps',1)">+TPS</button><button onclick="modRC('tps',-1)">-TPS</button>
+      <button onclick="modRC('rpm',1)">+RPM</button><button onclick="modRC('rpm',-1)">-RPM</button>
+    </div>
+  </div>
+  <div class="wrap" id="mapTbl"></div>
+</div>
+<script>
+const DB_KEY = 'dyno_bikes_db_v5';
+const CLOUD_KEY = 'dyno_cloud_cfg_v1';
+let cloudCfg = { binId: '', apiKey: '' };
+
+function makeDefProfile() {
+  const tps = "0,2,5,10,15,20,30,40,50,60,70,80,90,100".split(',').map(Number);
+  const rpm = "2000,2500,3000,3500,4000,4500,5000,5500,6000,6500,7000,7500,8000,8500,9000,9500,10000,10500,11000,11500,12000,12500,13000".split(',').map(Number);
+  return { tps, rpm, curTpsIdx: 13, rpmSrc: 'calc', map: tps.map(t => rpm.map(() => t >= 60 ? 12.8 : (t >= 20 ? 13.5 : 14.2))), meas: tps.map(() => rpm.map(() => null)) };
+}
+let db = { curBike: '預設車型', swapXY: true, tab: 'target', bikes: { '預設車型': makeDefProfile() } };
+let st = null, raw = new Array(), nxtFocus = null, isDrag = false, sR = -1, sC = -1, eR = -1, eC = -1;
+
+function setCloudKey() {
+  const b = prompt('請貼上 JSONBin 的 Bin ID：', cloudCfg.binId);
+  if (b === null) return;
+  const k = prompt('請貼上 JSONBin 的 X-Master-Key：', cloudCfg.apiKey);
+  if (k === null) return;
+  cloudCfg = { binId: b.trim(), apiKey: k.trim() };
+  localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudCfg));
+  updateCloudUI();
+  if (cloudCfg.binId && cloudCfg.apiKey) cloudPull(true);
+}
+function updateCloudUI() {
+  const el = document.getElementById('cloudStatus');
+  el.textContent = (cloudCfg.binId && cloudCfg.apiKey) ? `✓ 已綁定 Bin (${cloudCfg.binId.slice(0,6)}...)` : '尚未綁定雲端金鑰（請先點左側設定）';
+}
+async function cloudPush(silent) {
+  if (!cloudCfg.binId || !cloudCfg.apiKey) { if (!silent) alert('請先點「🔑 設定雲端金鑰」！'); return; }
+  const el = document.getElementById('cloudStatus');
+  el.textContent = '⏳ 正在上傳至雲端...';
+  try {
+    const res = await fetch('https://' + 'api.jsonbin.io/v3/b/' + cloudCfg.binId, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Master-Key': cloudCfg.apiKey },
+      body: JSON.stringify(db)
+    });
+    if (!res.ok) throw new Error();
+    el.textContent = '☁️ 雲端已同步 (' + new Date().toLocaleTimeString() + ')';
+    if (!silent) alert('上傳成功！另一台電腦現在可以抓到最新數據了。');
+  } catch (e) {
+    el.textContent = '❌ 雲端上傳失敗（請檢查網路或金鑰）';
+    if (!silent) alert('上傳失敗，請確認 Bin ID 與 Master Key 是否正確！');
+  }
+}
+async function cloudPull(silent) {
+  if (!cloudCfg.binId || !cloudCfg.apiKey) { if (!silent) alert('請先點「🔑 設定雲端金鑰」！'); return; }
+  const el = document.getElementById('cloudStatus');
+  el.textContent = '⏳ 正在從雲端下載...';
+  try {
+    const res = await fetch('https://' + 'api.jsonbin.io/v3/b/' + cloudCfg.binId + '/latest', {
+      headers: { 'X-Master-Key': cloudCfg.apiKey }
+    });
+    if (!res.ok) throw new Error();
+    const json = await res.json();
+    const s = json.record;
+    if (s && s.bikes && Object.keys(s.bikes).length) {
+      db = Object.assign(db, s);
+      bindBike(); localStorage.setItem(DB_KEY, JSON.stringify(db));
+      renderBikeSel(); renderTpsSel(); updateTabUI(); draw();
+      el.textContent = '☁️ 已從雲端載入最新數據 (' + new Date().toLocaleTimeString() + ')';
+      if (!silent) alert('已成功從雲端同步最新油圖與修正表！');
+    } else {
+      el.textContent = '☁️ 雲端目前尚無油圖資料（可直接按上傳）';
+    }
+  } catch (e) {
+    el.textContent = '❌ 雲端讀取失敗';
+    if (!silent) alert('讀取失敗，請確認網路連線或金鑰設定！');
+  }
+}
+
+function bindBike() {
+  if (!db.bikes[db.curBike]) db.curBike = Object.keys(db.bikes).at(0) || '預設車型';
+  if (!db.bikes[db.curBike]) db.bikes['預設車型'] = makeDefProfile();
+  st = db.bikes[db.curBike];
+  if (!st.rpmSrc) st.rpmSrc = 'calc';
+  if (!st.map || st.map.length !== st.tps.length || !st.map.at(0) || st.map.at(0).length !== st.rpm.length) st.map = st.tps.map(t => st.rpm.map(() => t >= 60 ? 12.8 : (t >= 20 ? 13.5 : 14.2)));
+  if (!st.meas || st.meas.length !== st.tps.length || !st.meas.at(0) || st.meas.at(0).length !== st.rpm.length) st.meas = st.tps.map(() => st.rpm.map(() => null));
+  document.getElementById('rpmSrcSel').value = st.rpmSrc;
+  sR = -1; sC = -1;
+}
+window.onload = () => {
+  try { const c = JSON.parse(localStorage.getItem(CLOUD_KEY)); if (c && c.binId) cloudCfg = c; } catch(e) {}
+  try { const s = JSON.parse(localStorage.getItem(DB_KEY)); if (s && s.bikes && Object.keys(s.bikes).length) db = Object.assign(db, s); } catch(e) {}
+  updateCloudUI(); bindBike(); renderBikeSel(); renderTpsSel(); updateTabUI(); draw(); drawChart();
+  if (cloudCfg.binId && cloudCfg.apiKey) cloudPull(true);
+};
+function save() { localStorage.setItem(DB_KEY, JSON.stringify(db)); document.getElementById('hint').textContent = '✓ 已自動記憶 (' + new Date().toLocaleTimeString() + ')'; }
+function renderBikeSel() { const sel = document.getElementById('bikeSel'); sel.innerHTML = ''; Object.keys(db.bikes).forEach(n => sel.add(new Option(n, n))); sel.value = db.curBike; }
+function onBikeChange() { db.curBike = document.getElementById('bikeSel').value; bindBike(); save(); renderTpsSel(); draw(); drawChart(); }
+function addBike() {
+  const n = prompt('請輸入新車型名稱（例如：CB600F 或 HORNET）：');
+  if (!n || !n.trim()) return;
+  const k = n.trim();
+  if (db.bikes[k]) return alert('此車型名稱已存在！');
+  const copyCur = confirm('要複製目前車型的油圖與軸線作為範本嗎？\n按「確定」複製目前設定，按「取消」建立出廠預設表。');
+  db.bikes[k] = copyCur ? JSON.parse(JSON.stringify(st)) : makeDefProfile();
+  db.bikes[k].meas = db.bikes[k].tps.map(() => db.bikes[k].rpm.map(() => null));
+  db.curBike = k; bindBike(); save(); renderBikeSel(); renderTpsSel(); draw();
+}
+function renBike() {
+  const n = prompt('修改目前車型名稱為：', db.curBike);
+  if (!n || !n.trim() || n.trim() === db.curBike) return;
+  const k = n.trim();
+  if (db.bikes[k]) return alert('此車型名稱已存在！');
+  db.bikes[k] = db.bikes[db.curBike]; delete db.bikes[db.curBike]; db.curBike = k; save(); renderBikeSel();
+}
+function delBike() {
+  if (Object.keys(db.bikes).length <= 1) return alert('至少需要保留一個車型！');
+  if (!confirm(`確定要刪除「${db.curBike}」嗎？`)) return;
+  delete db.bikes[db.curBike]; db.curBike = Object.keys(db.bikes).at(0); bindBike(); save(); renderBikeSel(); renderTpsSel(); draw();
+}
+function resetAll() { if(confirm('確定清除所有車型記憶並恢復出廠？')) { localStorage.removeItem(DB_KEY); location.reload(); } }
+function exportAll() {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'DynoSport_全車型油圖庫_' + new Date().toISOString().slice(0,10) + '.json'; a.click();
+}
+document.getElementById('cfgIn').onchange = e => {
+  const f = e.target.files.item(0); if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try {
+      const s = JSON.parse(ev.target.result);
+      if (s && s.bikes && Object.keys(s.bikes).length) { db = Object.assign(db, s); bindBike(); save(); renderBikeSel(); renderTpsSel(); updateTabUI(); draw(); alert(`匯入成功！共載入 ${Object.keys(db.bikes).length} 組車型資料。`); }
+      else alert('備份檔格式不正確！');
+    } catch(err) { alert('無法讀取備份檔！'); }
+  }; r.readAsText(f); e.target.value = '';
+};
+function clearMeas() { st.meas = st.tps.map(() => st.rpm.map(() => null)); save(); draw(); }
+function toggleSwap() { db.swapXY = !db.swapXY; sR = -1; sC = -1; save(); draw(); }
+function onSrcChange() { st.rpmSrc = document.getElementById('rpmSrcSel').value; save(); drawChart(); }
+function setTab(t) { db.tab = t; save(); updateTabUI(); draw(); }
+function updateTabUI() {
+  Array.of('target','meas','pct','mult').forEach(k => document.getElementById('tab_'+k).classList.toggle('active', db.tab===k));
+  document.getElementById('editBar').style.display = db.tab==='target' ? 'flex' : 'none';
+}
+function renderTpsSel() {
+  const sel = document.getElementById('tpsSel'); sel.innerHTML = '';
+  st.tps.forEach((t, i) => sel.add(new Option(t + ' %', i)));
+  if (st.curTpsIdx >= st.tps.length) st.curTpsIdx = st.tps.length - 1;
+  sel.value = st.curTpsIdx;
+}
+function onTpsChange() { st.curTpsIdx = parseInt(document.getElementById('tpsSel').value) || 0; save(); draw(); }
+function navGrid(e, r, c) {
+  let nr = r, nc = c, mv = false;
+  if (e.key==='ArrowRight') { nc++; mv=true; } else if (e.key==='ArrowLeft') { nc--; mv=true; } else if (e.key==='ArrowDown'||e.key==='Enter') { nr++; mv=true; } else if (e.key==='ArrowUp') { nr--; mv=true; }
+  if (mv && document.getElementById('g_'+nr+'_'+nc)) { e.preventDefault(); nxtFocus = 'g_'+nr+'_'+nc; e.target.blur(); const el = document.getElementById(nxtFocus); if(el){el.focus();el.select();} }
+}
+function edTps(i, v) { const n = parseFloat(v); if (!isNaN(n) && n >= 0) { st.tps.splice(i, 1, n); save(); renderTpsSel(); draw(); } }
+function edRpm(i, v) { const n = parseInt(v); if (!isNaN(n) && n > 0) { st.rpm.splice(i, 1, n); save(); draw(); } }
+function edCell(tI, rI, v) { const n = parseFloat(v); if (!isNaN(n) && n > 0) { st.map.at(tI).splice(rI, 1, +n.toFixed(2)); save(); draw(); } }
+function modRC(type, dir) {
+  if (type==='tps') { if (dir>0) { st.tps.push(Math.min(100,(st.tps.at(-1)||90)+5)); st.map.push(st.rpm.map(()=>13.0)); st.meas.push(st.rpm.map(()=>null)); } else if (st.tps.length>1) { st.tps.pop(); st.map.pop(); st.meas.pop(); } }
+  else { if (dir>0) { st.rpm.push((st.rpm.at(-1)||10000)+500); st.map.forEach(r=>r.push(r.at(-1)||13.0)); st.meas.forEach(r=>r.push(null)); } else if (st.rpm.length>1) { st.rpm.pop(); st.map.forEach(r=>r.pop()); st.meas.forEach(r=>r.pop()); } }
+  save(); renderTpsSel(); draw();
+}
+window.onmouseup = () => { isDrag = false; };
+document.addEventListener('keydown', e => { if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='c') copySel(true); });
+function selRange(r1, c1, r2, c2) {
+  const minR = Math.min(r1,r2), maxR = Math.max(r1,r2), minC = Math.min(c1,c2), maxC = Math.max(c1,c2);
+  document.querySelectorAll('#mapTbl td.cell').forEach(td => { const r=+td.dataset.r, c=+td.dataset.c; td.classList.toggle('sel', r>=minR&&r<=maxR&&c>=minC&&c<=maxC); });
+}
+function getSelected() { const l = new Array(); document.querySelectorAll('#mapTbl td.cell.sel').forEach(td => l.push({ t:+td.dataset.t, m:+td.dataset.m })); return l; }
+function applySet() { const v = parseFloat(document.getElementById('setVal').value), sel = getSelected(); if (isNaN(v)||v<=0||!sel.length) return; sel.forEach(({t,m})=>st.map.at(t).splice(m,1,+v.toFixed(2))); save(); draw(); selRange(sR,sC,eR,eC); }
+function applyDelta(d) { const sel = getSelected(); if (!sel.length) return alert('請先框選格子！'); sel.forEach(({t,m})=>st.map.at(t).splice(m,1,+(st.map.at(t).at(m)+d).toFixed(2))); save(); draw(); selRange(sR,sC,eR,eC); }
+function applyRamp() {
+  if (document.activeElement) document.activeElement.blur();
+  const sel = getSelected();
+  if (sel.length < 2) return alert('請先用滑鼠框選至少 2 格以上的範圍！');
+  const minR = Math.min(sR, eR), maxR = Math.max(sR, eR), minC = Math.min(sC, eC), maxC = Math.max(sC, eC);
+  const mode = document.getElementById('rampMode').value;
+  const getV = (r, c) => st.map.at(db.swapXY ? c : r).at(db.swapXY ? r : c);
+  const setV = (r, c, v) => { const row = st.map.at(db.swapXY ? c : r); row.splice(db.swapXY ? r : c, 1, +v.toFixed(2)); };
+  if (mode === 'v') {
+    if (minR === maxR) return alert('純直向斜坡請至少框選 2 列（上下）以上！');
+    for (let c = minC; c <= maxC; c++) { const topV = getV(minR, c), botV = getV(maxR, c); for (let r = minR; r <= maxR; r++) setV(r, c, topV + ((r - minR) / (maxR - minR)) * (botV - topV)); }
+  } else if (mode === 'h') {
+    if (minC === maxC) return alert('純橫向斜坡請至少框選 2 欄（左右）以上！');
+    for (let r = minR; r <= maxR; r++) { const leftV = getV(r, minC), rightV = getV(r, maxC); for (let c = minC; c <= maxC; c++) setV(r, c, leftV + ((c - minC) / (maxC - minC)) * (rightV - leftV)); }
+  } else {
+    const v00 = getV(minR, minC), v01 = getV(minR, maxC), v10 = getV(maxR, minC), v11 = getV(maxR, maxC);
+    for (let r = minR; r <= maxR; r++) {
+      const ty = maxR === minR ? 0 : (r - minR) / (maxR - minR);
+      for (let c = minC; c <= maxC; c++) {
+        const tx = maxC === minC ? 0 : (c - minC) / (maxC - minC);
+        setV(r, c, (1 - ty) * ((1 - tx) * v00 + tx * v01) + ty * ((1 - tx) * v10 + tx * v11));
+      }
+    }
+  }
+  save(); draw(); selRange(sR, sC, eR, eC);
+}
+function applySmooth() {
+  if (document.activeElement) document.activeElement.blur();
+  const sel = getSelected();
+  if (sel.length < 3) return alert('請框選要平滑修飾的區域！');
+  const minR = Math.min(sR, eR), maxR = Math.max(sR, eR), minC = Math.min(sC, eC), maxC = Math.max(sC, eC);
+  const maxGridR = db.swapXY ? st.rpm.length - 1 : st.tps.length - 1, maxGridC = db.swapXY ? st.tps.length - 1 : st.rpm.length - 1;
+  const getV = (r, c) => st.map.at(db.swapXY ? c : r).at(db.swapXY ? r : c);
+  const snap = new Array();
+  for (let r = minR; r <= maxR; r++) {
+    for (let c = minC; c <= maxC; c++) {
+      let sum = 0, wSum = 0;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr <= maxGridR && nc >= 0 && nc <= maxGridC) { const w = (dr === 0 && dc === 0) ? 4 : ((dr === 0 || dc === 0) ? 2 : 1); sum += getV(nr, nc) * w; wSum += w; }
+        }
+      }
+      snap.push({ r, c, v: +(sum / wSum).toFixed(2) });
+    }
+  }
+  snap.forEach(p => { const row = st.map.at(db.swapXY ? p.c : p.r); row.splice(db.swapXY ? p.r : p.c, 1, p.v); });
+  save(); draw(); selRange(sR, sC, eR, eC);
+}
+function getCellDisp(tI, rI) {
+  const tV = st.map.at(tI).at(rI), mV = st.meas.at(tI) ? st.meas.at(tI).at(rI) : null;
+  if (db.tab==='target') return { txt: Number.isInteger(tV*10) ? tV.toFixed(1) : tV.toFixed(2), cls: '' };
+  if (mV===null||mV===undefined) return { txt: db.tab==='meas'?'-':(db.tab==='pct'?'0.0':'1.000'), cls: 'dim' };
+  if (db.tab==='meas') return { txt: mV.toFixed(2), cls: '' };
+  const pct = ((mV - tV) / tV) * 100, cls = pct > 0.5 ? 'add' : (pct < -0.5 ? 'cut' : '');
+  return { txt: db.tab==='pct' ? pct.toFixed(1) : (mV/tV).toFixed(3), cls };
+}
+function draw() {
+  const wrap = document.getElementById('mapTbl'); wrap.innerHTML = '';
+  const tbl = document.createElement('table'), tr0 = tbl.insertRow(), th0 = document.createElement('th');
+  th0.className = 'lbl'; th0.textContent = db.swapXY ? 'RPM \\ TPS (%)' : 'TPS (%) \\ RPM'; tr0.appendChild(th0);
+  const xArr = db.swapXY ? st.tps : st.rpm, yArr = db.swapXY ? st.rpm : st.tps;
+  xArr.forEach((v, cI) => {
+    const th = document.createElement('th'); if (db.swapXY && cI===st.curTpsIdx) th.style.background = '#333';
+    const inp = document.createElement('input'); inp.className = 'ax-in'; inp.id = 'g_-1_'+cI; inp.value = v;
+    if (db.swapXY && cI===st.curTpsIdx) inp.style.color = '#ffd54f';
+    inp.onkeydown = e => navGrid(e, -1, cI); inp.onchange = e => db.swapXY ? edTps(cI, e.target.value) : edRpm(cI, e.target.value);
+    th.appendChild(inp); tr0.appendChild(th);
+  });
+  yArr.forEach((v, rI) => {
+    const tr = tbl.insertRow(), tdL = tr.insertCell(); tdL.className = 'lbl';
+    const inpL = document.createElement('input'); inpL.className = 'ax-in'; inpL.id = 'g_'+rI+'_-1'; inpL.style.textAlign = 'left'; inpL.value = v;
+    if (!db.swapXY && rI===st.curTpsIdx) inpL.style.color = '#ffd54f';
+    inpL.onkeydown = e => navGrid(e, rI, -1); inpL.onchange = e => db.swapXY ? edRpm(rI, e.target.value) : edTps(rI, e.target.value);
+    tdL.appendChild(inpL);
+    xArr.forEach((_, cI) => {
+      const tI = db.swapXY ? cI : rI, mI = db.swapXY ? rI : cI, td = tr.insertCell(), d = getCellDisp(tI, mI);
+      td.className = 'cell ' + d.cls; td.dataset.r = rI; td.dataset.c = cI; td.dataset.t = tI; td.dataset.m = mI;
+      if (db.swapXY && cI===st.curTpsIdx) { td.style.borderLeft = '2px solid #4fc3f7'; td.style.borderRight = '2px solid #4fc3f7'; }
+      if (!db.swapXY && rI===st.curTpsIdx) { td.style.borderTop = '2px solid #4fc3f7'; td.style.borderBottom = '2px solid #4fc3f7'; }
+      td.onmousedown = () => { isDrag=true; sR=rI; sC=cI; eR=rI; eC=cI; selRange(sR,sC,eR,eC); };
+      td.onmouseenter = () => { if(isDrag){ eR=rI; eC=cI; selRange(sR,sC,eR,eC); } };
+      if (db.tab==='target') {
+        const ci = document.createElement('input'); ci.className = 'c-in'; ci.id = 'g_'+rI+'_'+cI; ci.value = d.txt;
+        ci.onkeydown = e => navGrid(e, rI, cI); ci.onchange = e => edCell(tI, mI, e.target.value);
+        td.appendChild(ci);
+      } else td.textContent = d.txt;
+    });
+  });
+  wrap.appendChild(tbl);
+  if (sR !== -1 && sC !== -1) selRange(sR, sC, eR, eC);
+  if (nxtFocus) { const el = document.getElementById(nxtFocus); if(el){el.focus();el.select();} nxtFocus = null; }
+}
+function copySel(silent) {
+  if (sR===-1||sC===-1) { if(!silent) alert('請先框選格子！'); return; }
+  const minR=Math.min(sR,eR), maxR=Math.max(sR,eR), minC=Math.min(sC,eC), maxC=Math.max(sC,eC), out = new Array();
+  for (let r=minR; r<=maxR; r++) { const row = new Array(); for (let c=minC; c<=maxC; c++) row.push(getCellDisp(db.swapXY?c:r, db.swapXY?r:c).txt); out.push(row.join('\t')); }
+  navigator.clipboard.writeText(out.join('\n')).then(() => { if(!silent) alert('已複製！可直接貼入 WinOLS'); });
+}
+const dz = document.getElementById('drop');
+dz.ondragover = e => { e.preventDefault(); dz.style.borderColor = '#4fc3f7'; };
+dz.ondragleave = () => dz.style.borderColor = '#555';
+dz.ondrop = e => { e.preventDefault(); dz.style.borderColor = '#555'; if(e.dataTransfer.files.length) loadF(e.dataTransfer.files.item(0)); };
+document.getElementById('fIn').onchange = e => { if(e.target.files.length) loadF(e.target.files.item(0)); };
+
+function autoMatchBike(textStr) {
+  const upper = textStr.toUpperCase();
+  const matched = Object.keys(db.bikes).find(k => k !== '預設車型' && upper.includes(k.toUpperCase()));
+  if (matched && matched !== db.curBike) { db.curBike = matched; bindBike(); save(); renderBikeSel(); renderTpsSel(); draw(); return matched; }
+  return null;
+}
+function autoMatchTps(fileName) {
+  const m = fileName.match(/(?:^|[^a-zA-Z0-9])T(\d+(?:\.\d+)?)(?:[^a-zA-Z0-9]|$)/i);
+  if (!m) return null;
+  const val = parseFloat(m.at(1)), idx = st.tps.indexOf(val);
+  if (idx !== -1) { st.curTpsIdx = idx; renderTpsSel(); save(); draw(); return val; }
+  return null;
+}
+function loadF(f) {
+  const autoName = autoMatchBike(f.name), autoTps = autoMatchTps(f.name);
+  let msg = `<b style="color:#81c784;">已載入：${f.name}</b>`;
+  if (autoName) msg += `<br><span style="color:#ffd54f;font-size:12px;">✨ 自動切換車型：【${autoName}】</span>`;
+  if (autoTps !== null) msg += `<br><span style="color:#81d4fa;font-size:12px;">🎯 自動預選開度：【${autoTps}%】（可手動改選）</span>`;
+  document.getElementById('fTxt').innerHTML = msg;
+  const r = new FileReader();
+  if (f.name.toLowerCase().endsWith('.spx')) { r.onload = ev => parseSpx(ev.target.result); r.readAsArrayBuffer(f); }
+  else { r.onload = ev => parseCsv(ev.target.result); r.readAsText(f); }
+}
+function parseSpx(buf) {
+  const bytes = new Uint8Array(buf);
+  let hIdx = -1;
+  for (let i=0; i<bytes.length-1; i++) if (bytes.at(i)===0x0A && bytes.at(i+1)===0x23) { hIdx = i+1; break; }
+  if (hIdx===-1) return alert('SPX 格式錯誤！');
+  const hdr = new TextDecoder('latin1').decode(bytes.slice(0, hIdx));
+  const len = parseInt((hdr.match(/length=(\d+)/) || Array.of(0,0)).at(1));
+  const chList = new Array();
+  hdr.split(/\r?\n/).forEach(l => { if (l.startsWith('channel_info=')) chList.push((l.substring(13).split('|').at(1)||'').trim()); });
+  const view = new DataView(buf), cIdx = chList.indexOf('Calc RPM'), eIdx = chList.indexOf('Engine'), aIdx = chList.indexOf('LAMBDA 1 (AN-1)');
+  let dStart = -1;
+  for (let off = 1; off <= 32; off++) {
+    let okCnt = 0;
+    for (let s = 1; s <= 4; s++) {
+      const idx = Math.floor((len * s) / 5);
+      const posR = hIdx + off + (cIdx * len + idx) * 4, posA = hIdx + off + (aIdx * len + idx) * 4;
+      if (posR + 4 < bytes.length && posA + 4 < bytes.length) {
+        const rv = view.getFloat32(posR, true), av = view.getFloat32(posA, true);
+        if (rv > 800 && rv < 22000 && av > 7 && av < 25) okCnt++;
+      }
+    }
+    if (okCnt >= 3) { dStart = hIdx + off; break; }
+  }
+  if (dStart === -1) dStart = bytes.length - (chList.length * len * 4);
+  raw = new Array();
+  for (let i=0; i<len; i++) {
+    const cV = cIdx!==-1 ? view.getFloat32(dStart + (cIdx*len + i)*4, true) : 0;
+    const eV = eIdx!==-1 ? view.getFloat32(dStart + (eIdx*len + i)*4, true) : cV;
+    const aV = aIdx!==-1 ? view.getFloat32(dStart + (aIdx*len + i)*4, true) : 0;
+    raw.push({ calc: cV, engine: eV, val: aV });
+  }
+  drawChart();
+}
+function parseCsv(txt) {
+  const autoName = autoMatchBike(txt.slice(0, 300));
+  if (autoName) document.getElementById('fTxt').innerHTML += `<br><span style="color:#ffd54f;font-size:12px;">✨ 自動切換車型：【${autoName}】</span>`;
+  const lines = txt.split(/\r?\n/).filter(l => l.trim());
+  let sIdx = 0, rCol = 1, lCol = 2;
+  for (let i=0; i<Math.min(10,lines.length); i++) {
+    if (/rpm|轉速|engine|lambda|afr/i.test(lines.at(i))) {
+      const sep = lines.at(i).includes('\t') ? '\t' : (lines.at(i).includes(';') ? ';' : ',');
+      lines.at(i).split(sep).forEach((c, idx) => { if (/rpm|轉速|engine|calc/i.test(c)) rCol=idx; if (/lambda|afr/i.test(c)) lCol=idx; });
+      sIdx = i + 1; break;
+    }
+  }
+  raw = new Array();
+  for (let i=sIdx; i<lines.length; i++) {
+    const sep = lines.at(i).includes('\t') ? '\t' : (lines.at(i).includes(';') ? ';' : ',');
+    const n = lines.at(i).split(sep).map(v => parseFloat(v.trim()));
+    if (n.length>=3 && !isNaN(n.at(rCol)) && !isNaN(n.at(lCol))) raw.push({ calc: n.at(rCol), engine: n.at(rCol), val: n.at(lCol) });
+  }
+  drawChart();
+}
+function getPullPts() {
+  if (!raw.length) return new Array();
+  const key = st.rpmSrc==='engine' ? 'engine' : 'calc';
+  let maxR = -1, pIdx = raw.length - 1;
+  raw.forEach((d, i) => { if (d[key] > maxR && d[key] < 20000) { maxR = d[key]; pIdx = i; } });
+  const pts = new Array();
+  for (let i=0; i<=pIdx; i++) {
+    const afr = raw.at(i).val > 3 ? raw.at(i).val : raw.at(i).val * 14.7;
+    if (raw.at(i)[key] > 1000 && afr >= 8 && afr <= 20) pts.push({ r: raw.at(i)[key], a: afr });
+  }
+  return pts;
+}
+function drawChart() {
+  const cvs = document.getElementById('cvs'), ctx = cvs.getContext('2d'), w = cvs.width, h = cvs.height;
+  ctx.clearRect(0, 0, w, h); ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 1;
+  for (let y=25; y<h-15; y+=30) { ctx.beginPath(); ctx.moveTo(35,y); ctx.lineTo(w-15,y); ctx.stroke(); }
+  const pts = getPullPts();
+  if (!pts.length) { ctx.fillStyle = '#666'; ctx.font = '14px Microsoft JhengHei'; ctx.fillText('尚未載入有效曲線數據（請丟入 .spx 或 .csv 檔）', 140, 80); return; }
+  const minR = Math.floor(Math.min(...pts.map(p=>p.r))/1000)*1000, maxR = Math.ceil(Math.max(...pts.map(p=>p.r))/1000)*1000;
+  document.getElementById('infoTxt').textContent = `有效加速點：${pts.length} 筆｜轉速範圍：${Math.round(Math.min(...pts.map(p=>p.r)))} ~ ${Math.round(Math.max(...pts.map(p=>p.r)))} RPM`;
+  ctx.fillStyle = '#888'; ctx.font = '11px sans-serif';
+  for (let r = minR; r <= maxR; r += 1000) {
+    const x = 35 + ((r - minR) / Math.max(1000, maxR - minR)) * (w - 50);
+    ctx.beginPath(); ctx.moveTo(x, 15); ctx.lineTo(x, h-18); ctx.stroke(); ctx.fillText((r/1000) + 'k', x - 8, h - 4);
+  }
+  ctx.strokeStyle = '#ffca28'; ctx.lineWidth = 2; ctx.beginPath();
+  pts.forEach((p, i) => {
+    const x = 35 + ((p.r - minR) / Math.max(1000, maxR - minR)) * (w - 50);
+    const y = h - 20 - ((Math.min(16, Math.max(10, p.a)) - 10) / 6) * (h - 35);
+    if (i===0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke(); ctx.fillStyle = '#aaa'; ctx.fillText('16', 12, 22); ctx.fillText('13', 12, 78); ctx.fillText('10', 12, 132);
+}
+function applyToTable() {
+  const pts = getPullPts();
+  if (!pts.length) return alert('目前沒有有效的曲線數據可導入！');
+  const bins = st.rpm.map(() => ({ sum: 0, cnt: 0 }));
+  pts.forEach(p => {
+    let bIdx = 0, minD = Infinity;
+    st.rpm.forEach((t, idx) => { const d = Math.abs(p.r - t); if (d < minD) { minD = d; bIdx = idx; } });
+    bins.at(bIdx).sum += p.a; bins.at(bIdx).cnt++;
+  });
+  st.meas.splice(st.curTpsIdx, 1, st.rpm.map((_, i) => bins.at(i).cnt >= 2 ? (bins.at(i).sum / bins.at(i).cnt) : null));
+  save(); setTab('pct'); cloudPush(true);
+}
+</script>
+</body>
+</html>
