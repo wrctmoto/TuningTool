@@ -42,6 +42,25 @@
 </style>
 </head>
 <body>
+<div id="lockBox" style="position:fixed;inset:0;background:#121212;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;">
+  <div style="font-size:18px;font-weight:bold;color:#4fc3f7;">🔒 DynoSport 專屬工作台</div>
+  <input type="password" id="pwIn" placeholder="請輸入密碼" style="padding:10px;font-size:16px;text-align:center;width:200px;background:#222;color:#fff;border:1px solid #555;border-radius:6px;" onkeydown="if(event.key==='Enter')chkPw()">
+  <button onclick="chkPw()" style="padding:8px 24px;font-size:15px;background:#0288d1;color:#fff;border:none;border-radius:6px;cursor:pointer;">解鎖進入</button>
+</div>
+<script>
+const MY_PASS = '1125';
+if (localStorage.getItem('dyno_auth') === MY_PASS) document.getElementById('lockBox').style.display = 'none';
+function chkPw() {
+  if (document.getElementById('pwIn').value === MY_PASS) {
+    localStorage.setItem('dyno_auth', MY_PASS);
+    document.getElementById('lockBox').style.display = 'none';
+  } else {
+    alert('密碼錯誤！');
+    document.getElementById('pwIn').value = '';
+  }
+}
+</script>
+
 <div class="box" style="background:#18222c;border-color:#0277bd;padding:10px 15px;">
   <div class="bar" style="margin-top:0;">
     <span class="badge" style="background:#00838f;">☁️ 雲端同步</span>
