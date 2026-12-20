@@ -10,10 +10,10 @@
   .title { font-size: 16px; font-weight: bold; color: #4fc3f7; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .badge { background: #0288d1; color: #fff; padding: 2px 8px; border-radius: 12px; font-size: 13px; }
   .top-grid { display: flex; gap: 15px; flex-wrap: wrap; align-items: stretch; }
-  .drop { border: 2px dashed #555; border-radius: 8px; padding: 14px; text-align: center; background: #181818; cursor: pointer; flex: 1; min-width: 240px; display: flex; flex-direction: column; justify-content: center; }
+  .drop { border: 2px dashed #555; border-radius: 8px; padding: 14px; text-align: center; background: #181818; cursor: pointer; flex: 1; min-width: 230px; display: flex; flex-direction: column; justify-content: center; }
   .drop:hover { border-color: #4fc3f7; background: #222a30; }
-  .chart-box { flex: 2; min-width: 340px; background: #141414; border: 1px solid #333; border-radius: 8px; padding: 8px; }
-  canvas { width: 100%; height: 155px; display: block; }
+  .chart-box { flex: 2.2; min-width: 350px; background: #141414; border: 1px solid #333; border-radius: 8px; padding: 8px; position: relative; }
+  canvas { width: 100%; height: 165px; display: block; cursor: crosshair; }
   .ctrl-box { background: #252525; padding: 12px; border-radius: 8px; border: 1px solid #444; display: flex; flex-direction: column; gap: 7px; justify-content: center; min-width: 245px; }
   .wrap { overflow-x: auto; margin-top: 8px; padding-bottom: 6px; }
   table { border-collapse: collapse; width: 100%; text-align: center; font-size: 13px; }
@@ -38,6 +38,8 @@
   .btn-b { background: #0277bd; }
   .btn-r { background: #8e2424; }
   input[type="text"].box-in, input[type="number"].box-in, select { background: #2c2c2c; color: #fff; border: 1px solid #555; border-radius: 4px; padding: 5px 8px; font-size: 13px; font-weight: bold; user-select: text; }
+  .modal-bg { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:9990; align-items:center; justify-content:center; }
+  .modal-box { background:#1e1e1e; border:1px solid #4fc3f7; border-radius:10px; padding:18px; width:90%; max-width:780px; max-height:85vh; overflow-y:auto; }
 </style>
 </head>
 <body>
@@ -66,13 +68,13 @@ function chkPw() {
 </div>
 
 <div class="box">
-  <div class="title"><span class="badge">步驟 1</span> 丟入檔案（黃線實測 vs 藍虛線目標） <span id="hint" style="font-size:12px;color:#81c784;margin-left:auto;">✓ 自動記憶已開啟</span></div>
+  <div class="title"><span class="badge">步驟 1</span> 丟入檔案（黃實線=實測AFR / 藍虛線=目標AFR / 紅實線=輪馬力HP） <span id="hint" style="font-size:12px;color:#81c784;margin-left:auto;">✓ 自動記憶已開啟</span></div>
   <div class="top-grid">
     <div class="drop" id="drop" onclick="document.getElementById('fIn').click()">
       <div id="fTxt" style="font-size:14px;color:#bbb;">點擊選檔，或把 <b>單個 / 多個 .spx / .csv</b> 拖進來</div>
       <div id="infoTxt" style="font-size:12px;color:#81d4fa;margin-top:6px;">支援 SportDyno V4 (.spx) 與 CSV（自動辨識車型與 Txx 開度）</div>
     </div>
-    <div class="chart-box"><canvas id="cvs" width="600" height="155"></canvas></div>
+    <div class="chart-box"><canvas id="cvs" width="620" height="165"></canvas></div>
     <div class="ctrl-box">
       <div style="display:flex;gap:6px;">
         <div style="flex:1;"><label style="font-size:12px;color:#81d4fa;font-weight:bold;">轉速來源：</label><select id="rpmSrcSel" onchange="onSrcChange()" style="width:100%;margin-top:2px;"><option value="calc">Calc RPM</option><option value="engine">Engine</option></select></div>
@@ -104,10 +106,11 @@ function chkPw() {
     <button class="btn-b" onclick="addBike()">+ 新增車型</button>
     <button onclick="renBike()">✏️ 改名</button>
     <button onclick="delBike()" style="background:#6d2020;">🗑️ 刪除</button>
+    <button onclick="saveAsTpl()" style="background:#6a1b9a;margin-left:6px;">📌 存為目標範本</button>
+    <button onclick="openTplModal()" style="background:#4527a0;">📖 調用目標範本庫</button>
     <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;">
       <button onclick="exportAll()" style="background:#00695c;">💾 匯出備份</button>
       <button onclick="document.getElementById('cfgIn').click()" style="background:#37474f;">📂 匯入備份</button>
-      <button class="btn-r" onclick="resetAll()">恢復出廠</button>
     </div>
   </div>
 
@@ -142,7 +145,7 @@ function chkPw() {
       <button onclick="applySmooth()" style="background:#00838f;">🌊 平滑濾波</button>
     </div>
     <div class="bar">
-      <span style="font-size:13px;color:#aaa;">軸線與欄位：</span>
+      <span style="font-size:13px;color:#aaa;">軸線管理（可在任意軸線格按右鍵插入/刪除，或直接 Ctrl+V 貼上整排軸線）：</span>
       <button onclick="toggleSwap()" style="background:#6a1b9a;">🔄 互換 X/Y 軸</button>
       <button onclick="modRC('tps',1)">+TPS</button><button onclick="modRC('tps',-1)">-TPS</button>
       <button onclick="modRC('rpm',1)">+RPM</button><button onclick="modRC('rpm',-1)">-RPM</button>
@@ -154,7 +157,33 @@ function chkPw() {
   <div onclick="setMaskState(true)" style="padding:7px 14px;cursor:pointer;color:#ff8a80;font-weight:bold;font-size:13px;">🚫 開啟遮罩（排除為 X）</div>
   <div onclick="setMaskState(false)" style="padding:7px 14px;cursor:pointer;color:#80cbc4;font-weight:bold;font-size:13px;border-top:1px solid #37474f;">👁️ 關閉遮罩（恢復顯示）</div>
 </div>
+<div id="axMenu" style="display:none;position:fixed;background:#263238;border:1px solid #ffd54f;border-radius:6px;padding:4px;z-index:9998;box-shadow:0 4px 12px rgba(0,0,0,0.6);">
+  <div onclick="execAxAct('insBefore')" style="padding:7px 14px;cursor:pointer;color:#81c784;font-weight:bold;font-size:13px;">➕ 在前方插入一格軸線</div>
+  <div onclick="execAxAct('insAfter')" style="padding:7px 14px;cursor:pointer;color:#81d4fa;font-weight:bold;font-size:13px;border-top:1px solid #37474f;">➕ 在後方插入一格軸線</div>
+  <div onclick="execAxAct('del')" style="padding:7px 14px;cursor:pointer;color:#ff8a80;font-weight:bold;font-size:13px;border-top:1px solid #37474f;">🗑️ 刪除此格軸線</div>
+</div>
+<div id="tplModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal-box">
+    <div class="title" style="border-bottom:1px solid #444;padding-bottom:8px;">
+      <span class="badge" style="background:#6a1b9a;">目標 AFR 範本庫</span> 選擇範本預覽並自適應套用
+      <button onclick="document.getElementById('tplModal').style.display='none'" style="margin-left:auto;background:#6d2020;">✕ 關閉</button>
+    </div>
+    <div class="bar">
+      <select id="tplSel" onchange="renderTplPreview()" style="min-width:220px;color:#ffd54f;font-size:14px;"></select>
+      <button onclick="delTpl()" style="background:#6d2020;">🗑️ 刪除此範本</button>
+      <label style="font-size:13px;color:#80cbc4;display:flex;align-items:center;gap:5px;margin-left:10px;cursor:pointer;">
+        <input type="checkbox" id="tplScaleWot" checked> <b>WOT 全開自動對齊</b>（將範本最大開度比例縮放至本車最大開度）
+      </label>
+    </div>
+    <div id="tplInfo" style="font-size:12px;color:#aaa;margin-top:8px;"></div>
+    <div id="tplPreviewWrap" class="wrap" style="max-height:320px;overflow:auto;border:1px solid #333;margin-top:8px;"></div>
+    <div class="bar" style="justify-content:flex-end;margin-top:12px;">
+      <button class="btn-g" onclick="applySelectedTpl()" style="padding:9px 18px;font-size:14px;">✅ 確認自適應套用至目前車型</button>
+    </div>
+  </div>
+</div>
 <div id="quickTypeBox" style="display:none;position:fixed;bottom:20px;right:20px;background:#0277bd;color:#fff;padding:10px 18px;border-radius:8px;font-size:16px;font-weight:bold;z-index:9997;box-shadow:0 4px 15px rgba(0,0,0,0.7);"></div>
+
 <script>
 const DB_KEY = 'dyno_bikes_db_v5';
 const CLOUD_KEY = 'dyno_cloud_cfg_v1';
@@ -165,8 +194,8 @@ function makeDefProfile() {
   const rpm = "2000,2500,3000,3500,4000,4500,5000,5500,6000,6500,7000,7500,8000,8500,9000,9500,10000,10500,11000,11500,12000,12500,13000".split(',').map(Number);
   return { tps, rpm, curTpsIdx: 13, rpmSrc: 'calc', o2Dist: 0, map: tps.map(t => rpm.map(() => t >= 60 ? 12.8 : (t >= 20 ? 13.5 : 14.2))), logs: new Array(), masks: new Array() };
 }
-let db = { curBike: '預設車型', swapXY: true, tab: 'target', autoInterp: true, clampPct: 0, bikes: { '預設車型': makeDefProfile() } };
-let st = null, raw = new Array(), nxtFocus = null, isDrag = false, sR = -1, sC = -1, eR = -1, eC = -1, undoStack = new Array(), curFileName = '未命名曲線', dbUndo = null, quickStr = '';
+let db = { curBike: '預設車型', swapXY: true, tab: 'target', autoInterp: true, clampPct: 0, templates: {}, bikes: { '預設車型': makeDefProfile() } };
+let st = null, raw = new Array(), nxtFocus = null, isDrag = false, sR = -1, sC = -1, eR = -1, eC = -1, undoStack = new Array(), curFileName = '未命名曲線', dbUndo = null, quickStr = '', axTarget = null, chartHoverX = -1;
 
 function pushUndo() { undoStack.push(JSON.stringify(st)); if (undoStack.length > 25) undoStack.shift(); }
 function undo() {
@@ -223,6 +252,7 @@ async function cloudPull(silent) {
 }
 
 function bindBike() {
+  if (!db.templates) db.templates = {};
   if (!db.bikes[db.curBike]) db.curBike = Object.keys(db.bikes).at(0) || '預設車型';
   if (!db.bikes[db.curBike]) db.bikes['預設車型'] = makeDefProfile();
   st = db.bikes[db.curBike];
@@ -244,7 +274,10 @@ window.onload = () => {
 };
 function save() { localStorage.setItem(DB_KEY, JSON.stringify(db)); document.getElementById('hint').textContent = '✓ 已自動記憶 (' + new Date().toLocaleTimeString() + ')'; }
 function saveClamp() { const v = parseFloat(document.getElementById('clampPctIn').value); db.clampPct = (!isNaN(v) && v > 0) ? v : 0; save(); }
-window.addEventListener('click', () => { const m = document.getElementById('ctxMenu'); if (m) m.style.display = 'none'; });
+window.addEventListener('click', () => {
+  const m1 = document.getElementById('ctxMenu'); if (m1) m1.style.display = 'none';
+  const m2 = document.getElementById('axMenu'); if (m2) m2.style.display = 'none';
+});
 function renderBikeSel() { const sel = document.getElementById('bikeSel'); sel.innerHTML = ''; Object.keys(db.bikes).forEach(n => sel.add(new Option(n, n))); sel.value = db.curBike; }
 function onBikeChange() { undoStack = new Array(); db.curBike = document.getElementById('bikeSel').value; bindBike(); save(); renderTpsSel(); renderLogSel(); draw(); drawChart(); }
 function addBike() {
@@ -265,7 +298,6 @@ function delBike() {
   if (!confirm(`確定要刪除「${db.curBike}」嗎？`)) return;
   delete db.bikes[db.curBike]; db.curBike = Object.keys(db.bikes).at(0); undoStack = new Array(); bindBike(); save(); renderBikeSel(); renderTpsSel(); renderLogSel(); draw(); drawChart();
 }
-function resetAll() { if(confirm('確定清除所有車型記憶並恢復出廠？')) { localStorage.removeItem(DB_KEY); location.reload(); } }
 function exportAll() {
   const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'DynoSport_全車型油圖庫_' + new Date().toISOString().slice(0,10) + '.json'; a.click();
@@ -282,6 +314,97 @@ document.getElementById('cfgIn').onchange = e => {
   }; r.readAsText(f); e.target.value = '';
 };
 
+function saveAsTpl() {
+  const name = prompt('請輸入要儲存的目標範本名稱（例如：四缸仿賽 WOT100 或 街車 WOT80）：', db.curBike + ' 範本');
+  if (!name || !name.trim()) return;
+  const k = name.trim();
+  if (db.templates[k] && !confirm(`範本「${k}」已存在，確定覆蓋嗎？`)) return;
+  db.templates[k] = { tps: Array.from(st.tps), rpm: Array.from(st.rpm), map: JSON.parse(JSON.stringify(st.map)) };
+  save(); alert(`已將目前目標空燃比儲存為範本：【${k}】`);
+}
+function openTplModal() {
+  const keys = Object.keys(db.templates || {});
+  if (!keys.length) return alert('目前範本庫還是空的！請先將某台車的目標油圖按「📌 存為目標範本」。');
+  const sel = document.getElementById('tplSel'); sel.innerHTML = '';
+  keys.forEach(k => sel.add(new Option(k, k)));
+  document.getElementById('tplModal').style.display = 'flex';
+  renderTplPreview();
+}
+function delTpl() {
+  const k = document.getElementById('tplSel').value;
+  if (!k || !confirm(`確定要刪除範本「${k}」嗎？`)) return;
+  delete db.templates[k]; save();
+  if (!Object.keys(db.templates).length) document.getElementById('tplModal').style.display = 'none';
+  else openTplModal();
+}
+function interp2D(srcTps, srcRpm, srcMap, qTps, qRpm) {
+  let t0 = 0, t1 = srcTps.length - 1;
+  if (qTps <= srcTps.at(0)) { t0 = t1 = 0; }
+  else if (qTps >= srcTps.at(-1)) { t0 = t1 = srcTps.length - 1; }
+  else { for (let i = 0; i < srcTps.length - 1; i++) { if (srcTps.at(i) <= qTps && srcTps.at(i + 1) >= qTps) { t0 = i; t1 = i + 1; break; } } }
+  let r0 = 0, r1 = srcRpm.length - 1;
+  if (qRpm <= srcRpm.at(0)) { r0 = r1 = 0; }
+  else if (qRpm >= srcRpm.at(-1)) { r0 = r1 = srcRpm.length - 1; }
+  else { for (let i = 0; i < srcRpm.length - 1; i++) { if (srcRpm.at(i) <= qRpm && srcRpm.at(i + 1) >= qRpm) { r0 = i; r1 = i + 1; break; } } }
+  const tt = (t1 === t0 || srcTps.at(t1) === srcTps.at(t0)) ? 0 : (qTps - srcTps.at(t0)) / (srcTps.at(t1) - srcTps.at(t0));
+  const tr = (r1 === r0 || srcRpm.at(r1) === srcRpm.at(r0)) ? 0 : (qRpm - srcRpm.at(r0)) / (srcRpm.at(r1) - srcRpm.at(r0));
+  const v00 = srcMap.at(t0).at(r0), v01 = srcMap.at(t0).at(r1), v10 = srcMap.at(t1).at(r0), v11 = srcMap.at(t1).at(r1);
+  return +((1 - tt) * ((1 - tr) * v00 + tr * v01) + tt * ((1 - tr) * v10 + tr * v11)).toFixed(2);
+}
+function renderTplPreview() {
+  const k = document.getElementById('tplSel').value, tpl = db.templates[k];
+  if (!tpl) return;
+  document.getElementById('tplInfo').textContent = `原始範圍：TPS ${tpl.tps.at(0)}% ~ ${tpl.tps.at(-1)}% (${tpl.tps.length}欄) ｜ RPM ${tpl.rpm.at(0)} ~ ${tpl.rpm.at(-1)} (${tpl.rpm.length}列)`;
+  let html = '<table><tr><th>RPM \\ TPS</th>' + tpl.tps.map(t => `<th>${t}</th>`).join('') + '</tr>';
+  tpl.rpm.forEach((r, rI) => {
+    html += `<tr><td style="background:#252525;font-weight:bold;">${r}</td>` + tpl.tps.map((_, tI) => `<td style="color:#ffd54f;">${tpl.map.at(tI).at(rI).toFixed(1)}</td>`).join('') + '</tr>';
+  });
+  document.getElementById('tplPreviewWrap').innerHTML = html + '</table>';
+}
+function applySelectedTpl() {
+  const k = document.getElementById('tplSel').value, tpl = db.templates[k];
+  if (!tpl) return;
+  pushUndo();
+  const scaleWot = document.getElementById('tplScaleWot').checked;
+  const tplMinT = tpl.tps.at(0), tplMaxT = tpl.tps.at(-1);
+  const curMinT = st.tps.at(0), curMaxT = st.tps.at(-1);
+  st.map = st.tps.map(t => {
+    let qT = t;
+    if (scaleWot && curMaxT > curMinT && tplMaxT > tplMinT) qT = tplMinT + ((t - curMinT) / (curMaxT - curMinT)) * (tplMaxT - tplMinT);
+    return st.rpm.map(r => interp2D(tpl.tps, tpl.rpm, tpl.map, qT, r));
+  });
+  document.getElementById('tplModal').style.display = 'none';
+  save(); setTab('target'); draw(); drawChart();
+}
+
+function execAxAct(act) {
+  document.getElementById('axMenu').style.display = 'none';
+  if (!axTarget) return;
+  const { type, idx } = axTarget;
+  pushUndo();
+  if (type === 'tps') {
+    if (act === 'del') { if (st.tps.length <= 1) return alert('至少需保留一欄！'); st.tps.splice(idx, 1); st.map.splice(idx, 1); }
+    else {
+      const insIdx = act === 'insBefore' ? idx : idx + 1;
+      const prevV = insIdx > 0 ? st.tps.at(insIdx - 1) : Math.max(0, st.tps.at(0) - 2);
+      const nextV = insIdx < st.tps.length ? st.tps.at(insIdx) : Math.min(100, st.tps.at(-1) + 5);
+      const newV = +((prevV + nextV) / 2).toFixed(1);
+      const copySrc = Math.min(st.map.length - 1, Math.max(0, idx));
+      st.tps.splice(insIdx, 0, newV); st.map.splice(insIdx, 0, Array.from(st.map.at(copySrc)));
+    }
+  } else {
+    if (act === 'del') { if (st.rpm.length <= 1) return alert('至少需保留一列！'); st.rpm.splice(idx, 1); st.map.forEach(r => r.splice(idx, 1)); }
+    else {
+      const insIdx = act === 'insBefore' ? idx : idx + 1;
+      const prevV = insIdx > 0 ? st.rpm.at(insIdx - 1) : Math.max(500, st.rpm.at(0) - 500);
+      const nextV = insIdx < st.rpm.length ? st.rpm.at(insIdx) : st.rpm.at(-1) + 500;
+      const newV = Math.round((prevV + nextV) / 2);
+      const copySrc = Math.min(st.rpm.length - 1, Math.max(0, idx));
+      st.rpm.splice(insIdx, 0, newV); st.map.forEach(r => r.splice(insIdx, 0, r.at(copySrc)));
+    }
+  }
+  save(); renderTpsSel(); draw(); drawChart();
+}
 function onDistChange() {
   const v = parseFloat(document.getElementById('o2DistIn').value);
   st.o2Dist = (!isNaN(v) && v > 0) ? v : 0;
@@ -303,17 +426,17 @@ function getShiftedPts(pts) {
     const delaySec = 0.07 + (distCm / 100) / vel;
     if (hasTime && p.t !== undefined) {
       const targetT = p.t - delaySec;
-      if (targetT <= pts.at(0).t) return { r: pts.at(0).r, a: p.a };
+      if (targetT <= pts.at(0).t) return { r: pts.at(0).r, a: p.a, hp: p.hp };
       for (let j = idx; j > 0; j--) {
         if (pts.at(j - 1).t <= targetT && pts.at(j).t >= targetT) {
           const dt = pts.at(j).t - pts.at(j - 1).t;
           const ratio = dt > 0 ? (targetT - pts.at(j - 1).t) / dt : 0;
-          return { r: Math.round(pts.at(j - 1).r + ratio * (pts.at(j).r - pts.at(j - 1).r)), a: p.a };
+          return { r: Math.round(pts.at(j - 1).r + ratio * (pts.at(j).r - pts.at(j - 1).r)), a: p.a, hp: p.hp };
         }
       }
     }
     const estDrop = Math.round(delaySec * (800 + p.r * 0.12));
-    return { r: Math.max(1000, p.r - estDrop), a: p.a };
+    return { r: Math.max(1000, p.r - estDrop), a: p.a, hp: p.hp };
   });
 }
 
@@ -348,7 +471,7 @@ function onLogSelect() {
   const idx = parseInt(document.getElementById('logSel').value);
   if (isNaN(idx) || !st.logs.at(idx)) return;
   const lg = st.logs.at(idx);
-  raw = lg.pts.map(p => ({ calc: p.r, engine: p.r, val: p.a, t: p.t || 0 }));
+  raw = lg.pts.map(p => ({ calc: p.r, engine: p.r, val: p.a, hp: p.hp || 0, t: p.t || 0 }));
   curFileName = lg.name;
   document.getElementById('fTxt').innerHTML = `<b style="color:#81c784;">已調用紀錄：${lg.name} (綁定開度 ${lg.tps}%)</b>`;
   const tIdx = st.tps.indexOf(lg.tps);
@@ -470,12 +593,31 @@ document.addEventListener('keydown', e => {
 });
 
 document.addEventListener('paste', e => {
-  if (db.tab !== 'target') return;
   const active = document.activeElement;
+  const txt = (e.clipboardData || window.clipboardData).getData('text');
+  if (!txt) return;
+  if (active && active.id && active.id.startsWith('g_-1_')) {
+    const startIdx = parseInt(active.id.split('_').at(2));
+    const vals = txt.trim().split(/[\t\r\n]+/).map(v => parseFloat(v.trim())).filter(n => !isNaN(n) && n >= 0);
+    if (vals.length > 1) {
+      e.preventDefault(); pushUndo();
+      vals.forEach((v, i) => { if (startIdx + i < (db.swapXY ? st.tps.length : st.rpm.length)) { if (db.swapXY) st.tps.splice(startIdx + i, 1, v); else st.rpm.splice(startIdx + i, 1, Math.round(v)); } });
+      save(); renderTpsSel(); draw(); drawChart(); return;
+    }
+  }
+  if (active && active.id && active.id.endsWith('_-1') && active.id.startsWith('g_')) {
+    const startIdx = parseInt(active.id.split('_').at(1));
+    const vals = txt.trim().split(/[\t\r\n]+/).map(v => parseFloat(v.trim())).filter(n => !isNaN(n) && n >= 0);
+    if (vals.length > 1) {
+      e.preventDefault(); pushUndo();
+      vals.forEach((v, i) => { if (startIdx + i < (db.swapXY ? st.rpm.length : st.tps.length)) { if (db.swapXY) st.rpm.splice(startIdx + i, 1, Math.round(v)); else st.tps.splice(startIdx + i, 1, v); } });
+      save(); renderTpsSel(); draw(); drawChart(); return;
+    }
+  }
+  if (db.tab !== 'target') return;
   if (active && active.id && !active.id.startsWith('g_')) return;
   if (sR === -1 || sC === -1) return;
-  const txt = (e.clipboardData || window.clipboardData).getData('text');
-  if (!txt || (!txt.includes('\t') && !txt.includes('\n'))) return;
+  if (!txt.includes('\t') && !txt.includes('\n')) return;
   e.preventDefault();
   const rows = txt.trim().split(/\r?\n/).map(r => r.split('\t'));
   const startR = Math.min(sR, eR), startC = Math.min(sC, eC);
@@ -484,10 +626,7 @@ document.addEventListener('paste', e => {
   rows.forEach((cols, dr) => {
     cols.forEach((valStr, dc) => {
       const r = startR + dr, c = startC + dc, n = parseFloat(valStr.trim());
-      if (r < maxR && c < maxC && !isNaN(n) && n > 0) {
-        const tI = db.swapXY ? c : r, mI = db.swapXY ? r : c;
-        st.map.at(tI).splice(mI, 1, +n.toFixed(2));
-      }
+      if (r < maxR && c < maxC && !isNaN(n) && n > 0) { const tI = db.swapXY ? c : r, mI = db.swapXY ? r : c; st.map.at(tI).splice(mI, 1, +n.toFixed(2)); }
     });
   });
   save(); draw(); drawChart();
@@ -547,10 +686,16 @@ function getCellDisp(tI, rI, forCopy) {
   }
   const mV = getDynamicMeas(tI, rI);
   if (mV===null||mV===undefined) return { txt: db.tab==='meas'?'-':(db.tab==='pct'?'0.0':'1.000'), cls: 'dim', bg: '' };
-  if (db.tab==='meas') return { txt: mV.toFixed(2), cls: '', bg: '' };
   let pct = ((mV - tV) / tV) * 100;
   const lim = db.clampPct || 0;
   if (forCopy && lim > 0) pct = Math.max(-lim, Math.min(lim, pct));
+  if (db.tab==='meas') {
+    const diff = mV - tV;
+    let bg = 'rgba(46, 125, 50, 0.35)';
+    if (diff > 0.2) bg = `rgba(255, 82, 82, ${Math.min(0.5, diff / 2.2).toFixed(2)})`;
+    else if (diff < -0.2) bg = `rgba(38, 166, 154, ${Math.min(0.5, Math.abs(diff) / 2.2).toFixed(2)})`;
+    return { txt: mV.toFixed(2), cls: '', bg };
+  }
   const alpha = Math.min(0.45, Math.abs(pct) / 25);
   const bg = pct > 0.3 ? `rgba(255, 82, 82, ${alpha.toFixed(2)})` : (pct < -0.3 ? `rgba(38, 166, 154, ${alpha.toFixed(2)})` : '');
   return { txt: db.tab==='pct' ? pct.toFixed(1) : (1 + pct / 100).toFixed(3), cls: '', bg };
@@ -565,6 +710,7 @@ function draw() {
     const inp = document.createElement('input'); inp.className = 'ax-in'; inp.id = 'g_-1_'+cI; inp.value = v;
     if (db.swapXY && cI===st.curTpsIdx) inp.style.color = '#ffd54f';
     inp.onkeydown = e => navGrid(e, -1, cI); inp.onchange = e => db.swapXY ? edTps(cI, e.target.value) : edRpm(cI, e.target.value);
+    inp.oncontextmenu = e => { e.preventDefault(); axTarget = { type: db.swapXY ? 'tps' : 'rpm', idx: cI }; const m = document.getElementById('axMenu'); m.style.left = e.clientX + 'px'; m.style.top = e.clientY + 'px'; m.style.display = 'block'; };
     th.appendChild(inp); tr0.appendChild(th);
   });
   yArr.forEach((v, rI) => {
@@ -572,6 +718,7 @@ function draw() {
     const inpL = document.createElement('input'); inpL.className = 'ax-in'; inpL.id = 'g_'+rI+'_-1'; inpL.style.textAlign = 'left'; inpL.value = v;
     if (!db.swapXY && rI===st.curTpsIdx) inpL.style.color = '#ffd54f';
     inpL.onkeydown = e => navGrid(e, rI, -1); inpL.onchange = e => db.swapXY ? edRpm(rI, e.target.value) : edTps(rI, e.target.value);
+    inpL.oncontextmenu = e => { e.preventDefault(); axTarget = { type: db.swapXY ? 'rpm' : 'tps', idx: rI }; const m = document.getElementById('axMenu'); m.style.left = e.clientX + 'px'; m.style.top = e.clientY + 'px'; m.style.display = 'block'; };
     tdL.appendChild(inpL);
     xArr.forEach((_, cI) => {
       const tI = db.swapXY ? cI : rI, mI = db.swapXY ? rI : cI, td = tr.insertCell(), d = getCellDisp(tI, mI, false);
@@ -652,9 +799,22 @@ function parseRawBuf(name, bufOrTxt) {
     const bytes = new Uint8Array(bufOrTxt); let hIdx = -1;
     for (let i=0; i<bytes.length-1; i++) if (bytes.at(i)===0x0A && bytes.at(i+1)===0x23) { hIdx = i+1; break; }
     if (hIdx===-1) return out;
-    const hdr = new TextDecoder('latin1').decode(bytes.slice(0, hIdx)), len = parseInt((hdr.match(/length=(\d+)/) || Array.of(0,0)).at(1)), chList = new Array();
-    hdr.split(/\r?\n/).forEach(l => { if (l.startsWith('channel_info=')) chList.push((l.substring(13).split('|').at(1)||'').trim()); });
+    const hdr = new TextDecoder('latin1').decode(bytes.slice(0, hIdx)), len = parseInt((hdr.match(/length=(\d+)/) || Array.of(0,0)).at(1));
+    const inertia = parseFloat((hdr.match(/inertia=([0-9.]+)/i) || Array.of(0, 0)).at(1)) || 0;
+    const chList = new Array(), chUnits = new Array();
+    hdr.split(/\r?\n/).forEach(l => {
+      if (l.startsWith('channel_info=')) {
+        const parts = l.substring(13).split('|');
+        chList.push((parts.at(1)||'').trim());
+        chUnits.push((parts.at(2)||'').trim());
+      }
+    });
     const view = new DataView(bufOrTxt), tIdx = chList.indexOf('Time'), cIdx = chList.indexOf('Calc RPM'), eIdx = chList.indexOf('Engine'), aIdx = chList.indexOf('LAMBDA 1 (AN-1)');
+    let pIdx = chList.findIndex(c => /wheel.*power|power.*wheel/i.test(c));
+    if (pIdx === -1) pIdx = chList.findIndex(c => /^power$/i.test(c) || (/power/i.test(c) && !/engine|corr|loss|drag/i.test(c)));
+    const pIsKw = pIdx !== -1 && /kw/i.test(chUnits.at(pIdx) || '');
+    const dIdx = chList.findIndex(c => /drum.*rpm|roller.*rpm/i.test(c));
+
     let dStart = -1;
     for (let off = 1; off <= 32; off++) {
       let okCnt = 0;
@@ -665,18 +825,26 @@ function parseRawBuf(name, bufOrTxt) {
       if (okCnt >= 3) { dStart = hIdx + off; break; }
     }
     if (dStart === -1) dStart = bytes.length - (chList.length * len * 4);
-    for (let i=0; i<len; i++) out.push({
-      t: tIdx!==-1?view.getFloat32(dStart+(tIdx*len+i)*4,true):(i*0.02),
-      calc: cIdx!==-1?view.getFloat32(dStart+(cIdx*len+i)*4,true):0,
-      engine: eIdx!==-1?view.getFloat32(dStart+(eIdx*len+i)*4,true):0,
-      val: aIdx!==-1?view.getFloat32(dStart+(aIdx*len+i)*4,true):0
-    });
-  } else {
-    const lines = bufOrTxt.split(/\r?\n/).filter(l => l.trim()); let sIdx = 0, tCol = 0, rCol = 1, lCol = 2;
-    for (let i=0; i<Math.min(10,lines.length); i++) {
-      if (/rpm|轉速|engine|lambda|afr/i.test(lines.at(i))) { const sep = lines.at(i).includes('\t') ? '\t' : (lines.at(i).includes(';') ? ';' : ','); lines.at(i).split(sep).forEach((c, idx) => { if (/time|時間/i.test(c)) tCol=idx; if (/rpm|轉速|engine|calc/i.test(c)) rCol=idx; if (/lambda|afr/i.test(c)) lCol=idx; }); sIdx = i + 1; break; }
+    for (let i=0; i<len; i++) {
+      const tV = tIdx!==-1?view.getFloat32(dStart+(tIdx*len+i)*4,true):(i*0.02);
+      let hpV = 0;
+      if (pIdx !== -1) {
+        const rawP = view.getFloat32(dStart+(pIdx*len+i)*4,true);
+        hpV = pIsKw ? (rawP * 1.34102) : rawP;
+      } else if (dIdx !== -1 && inertia > 0 && i >= 2 && i < len - 2) {
+        const w1 = view.getFloat32(dStart+(dIdx*len+(i-2))*4,true) * 0.10472;
+        const w2 = view.getFloat32(dStart+(dIdx*len+(i+2))*4,true) * 0.10472;
+        const dt = (tIdx!==-1 ? (view.getFloat32(dStart+(tIdx*len+(i+2))*4,true) - view.getFloat32(dStart+(tIdx*len+(i-2))*4,true)) : 0.08);
+        if (dt > 0 && w2 > w1) hpV = (inertia * ((w2 - w1) / dt) * ((w1 + w2) / 2)) / 745.7;
+      }
+      out.push({ t: tV, calc: cIdx!==-1?view.getFloat32(dStart+(cIdx*len+i)*4,true):0, engine: eIdx!==-1?view.getFloat32(dStart+(eIdx*len+i)*4,true):0, val: aIdx!==-1?view.getFloat32(dStart+(aIdx*len+i)*4,true):0, hp: Math.max(0, hpV) });
     }
-    for (let i=sIdx; i<lines.length; i++) { const sep = lines.at(i).includes('\t') ? '\t' : (lines.at(i).includes(';') ? ';' : ','); const n = lines.at(i).split(sep).map(v => parseFloat(v.trim())); if (n.length>=3 && !isNaN(n.at(rCol)) && !isNaN(n.at(lCol))) out.push({ t: !isNaN(n.at(tCol))?n.at(tCol):(i*0.02), calc: n.at(rCol), engine: n.at(rCol), val: n.at(lCol) }); }
+  } else {
+    const lines = bufOrTxt.split(/\r?\n/).filter(l => l.trim()); let sIdx = 0, tCol = 0, rCol = 1, lCol = 2, pCol = -1;
+    for (let i=0; i<Math.min(10,lines.length); i++) {
+      if (/rpm|轉速|engine|lambda|afr/i.test(lines.at(i))) { const sep = lines.at(i).includes('\t') ? '\t' : (lines.at(i).includes(';') ? ';' : ','); lines.at(i).split(sep).forEach((c, idx) => { if (/time|時間/i.test(c)) tCol=idx; if (/rpm|轉速|engine|calc/i.test(c)) rCol=idx; if (/lambda|afr/i.test(c)) lCol=idx; if (/hp|power|馬力/i.test(c)) pCol=idx; }); sIdx = i + 1; break; }
+    }
+    for (let i=sIdx; i<lines.length; i++) { const sep = lines.at(i).includes('\t') ? '\t' : (lines.at(i).includes(';') ? ';' : ','); const n = lines.at(i).split(sep).map(v => parseFloat(v.trim())); if (n.length>=3 && !isNaN(n.at(rCol)) && !isNaN(n.at(lCol))) out.push({ t: !isNaN(n.at(tCol))?n.at(tCol):(i*0.02), calc: n.at(rCol), engine: n.at(rCol), val: n.at(lCol), hp: (pCol!==-1 && !isNaN(n.at(pCol)))?n.at(pCol):0 }); }
   }
   return out;
 }
@@ -686,45 +854,82 @@ function extractCompactPts(rawArr) {
   rawArr.forEach((d, i) => { if (d[key] > maxR && d[key] < 20000) { maxR = d[key]; pIdx = i; } });
   const buckets = new Map();
   for (let i=0; i<=pIdx; i++) {
-    const rVal = rawArr.at(i)[key], tVal = rawArr.at(i).t || (i * 0.02), afr = rawArr.at(i).val > 3 ? rawArr.at(i).val : rawArr.at(i).val * 14.7;
+    const rVal = rawArr.at(i)[key], tVal = rawArr.at(i).t || (i * 0.02), hpVal = rawArr.at(i).hp || 0;
+    const afr = rawArr.at(i).val > 3 ? rawArr.at(i).val : rawArr.at(i).val * 14.7;
     if (rVal > 1000 && afr >= 8 && afr <= 20) {
       const bKey = Math.round(rVal / 100) * 100;
-      const cur = buckets.get(bKey) || { sumR: 0, sumA: 0, sumT: 0, cnt: 0 };
-      cur.sumR += rVal; cur.sumA += afr; cur.sumT += tVal; cur.cnt++;
+      const cur = buckets.get(bKey) || { sumR: 0, sumA: 0, sumT: 0, sumH: 0, cnt: 0 };
+      cur.sumR += rVal; cur.sumA += afr; cur.sumT += tVal; cur.sumH += hpVal; cur.cnt++;
       buckets.set(bKey, cur);
     }
   }
-  return Array.from(buckets.values()).map(b => ({ r: Math.round(b.sumR / b.cnt), a: +(b.sumA / b.cnt).toFixed(3), t: +(b.sumT / b.cnt).toFixed(3) })).sort((x, y) => x.t - y.t);
+  return Array.from(buckets.values()).map(b => ({ r: Math.round(b.sumR / b.cnt), a: +(b.sumA / b.cnt).toFixed(3), t: +(b.sumT / b.cnt).toFixed(3), hp: +(b.sumH / b.cnt).toFixed(1) })).sort((x, y) => x.t - y.t);
 }
+const cvsEl = document.getElementById('cvs');
+cvsEl.onmousemove = e => { const rect = cvsEl.getBoundingClientRect(); chartHoverX = (e.clientX - rect.left) * (cvsEl.width / rect.width); drawChart(); };
+cvsEl.onmouseleave = () => { chartHoverX = -1; drawChart(); };
+
 function drawChart() {
   const cvs = document.getElementById('cvs'), ctx = cvs.getContext('2d'), w = cvs.width, h = cvs.height;
   ctx.clearRect(0, 0, w, h); ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 1;
-  for (let y=25; y<h-15; y+=30) { ctx.beginPath(); ctx.moveTo(35,y); ctx.lineTo(w-15,y); ctx.stroke(); }
-  const rawPts = extractCompactPts(raw);
-  const pts = getShiftedPts(rawPts);
+  for (let y=22; y<h-16; y+=32) { ctx.beginPath(); ctx.moveTo(35,y); ctx.lineTo(w-35,y); ctx.stroke(); }
+  const pts = getShiftedPts(extractCompactPts(raw));
   const tpsIdx = st ? st.curTpsIdx : 0;
   const minR = pts.length ? Math.floor(Math.min(...pts.map(p=>p.r), st.rpm.at(0))/1000)*1000 : st.rpm.at(0);
   const maxR = pts.length ? Math.ceil(Math.max(...pts.map(p=>p.r), st.rpm.at(-1))/1000)*1000 : st.rpm.at(-1);
+  const spanR = Math.max(1000, maxR - minR);
   ctx.fillStyle = '#888'; ctx.font = '11px sans-serif';
-  for (let r = minR; r <= maxR; r += 1000) { const x = 35 + ((r - minR) / Math.max(1000, maxR - minR)) * (w - 50); ctx.beginPath(); ctx.moveTo(x, 15); ctx.lineTo(x, h-18); ctx.stroke(); ctx.fillText((r/1000) + 'k', x - 8, h - 4); }
-  ctx.fillStyle = '#aaa'; ctx.fillText('16', 12, 22); ctx.fillText('13', 12, 78); ctx.fillText('10', 12, 132);
+  for (let r = minR; r <= maxR; r += 1000) { const x = 35 + ((r - minR) / spanR) * (w - 70); ctx.beginPath(); ctx.moveTo(x, 15); ctx.lineTo(x, h-18); ctx.stroke(); ctx.fillText((r/1000) + 'k', x - 8, h - 4); }
+  ctx.fillStyle = '#ffd54f'; ctx.fillText('16', 10, 22); ctx.fillText('13', 10, 82); ctx.fillText('10', 10, 140);
 
   if (st && st.map && st.map.at(tpsIdx)) {
     ctx.save(); ctx.strokeStyle = '#4fc3f7'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.beginPath();
     st.rpm.forEach((r, idx) => {
       const tAfr = st.map.at(tpsIdx).at(idx);
-      const x = 35 + ((r - minR) / Math.max(1000, maxR - minR)) * (w - 50);
-      const y = h - 20 - ((Math.min(16, Math.max(10, tAfr)) - 10) / 6) * (h - 35);
+      const x = 35 + ((r - minR) / spanR) * (w - 70), y = h - 20 - ((Math.min(16, Math.max(10, tAfr)) - 10) / 6) * (h - 35);
       if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     });
     ctx.stroke(); ctx.restore();
   }
 
-  if (!pts.length) { ctx.fillStyle = '#777'; ctx.font = '13px Microsoft JhengHei'; ctx.fillText(`藍色虛線為目前 TPS ${st.tps.at(tpsIdx)}% 目標空燃比（丟入檔案顯示黃色實測曲線）`, 95, 80); return; }
-  document.getElementById('infoTxt').textContent = `有效曲線：${pts.length} 筆｜轉速範圍：${Math.min(...pts.map(p=>p.r))} ~ ${Math.max(...pts.map(p=>p.r))} RPM（黃實線=實測 / 藍虛線=目標）`;
+  let peakHp = 0, peakRpm = 0;
+  pts.forEach(p => { if ((p.hp || 0) > peakHp) { peakHp = p.hp; peakRpm = p.r; } });
+  const maxHpScale = peakHp > 0 ? Math.ceil(peakHp / 20) * 20 : 100;
+  if (peakHp > 0) {
+    ctx.fillStyle = '#ff8a80'; ctx.fillText(maxHpScale + 'HP', w - 33, 22); ctx.fillText(Math.round(maxHpScale/2) + '', w - 30, 82);
+    ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 2; ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = 35 + ((p.r - minR) / spanR) * (w - 70), y = h - 20 - (Math.min(maxHpScale, p.hp || 0) / maxHpScale) * (h - 35);
+      if (i===0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+
+  if (!pts.length) { ctx.fillStyle = '#777'; ctx.font = '13px Microsoft JhengHei'; ctx.fillText(`藍虛線為目前 TPS ${st.tps.at(tpsIdx)}% 目標AFR（丟入檔案顯示黃線實測與紅線輪馬）`, 75, 84); return; }
+  document.getElementById('infoTxt').textContent = `有效曲線：${pts.length} 筆｜${peakHp > 0 ? `峰值輪馬：${peakHp.toFixed(1)} HP @ ${peakRpm} RPM` : `轉速：${Math.min(...pts.map(p=>p.r))}~${Math.max(...pts.map(p=>p.r))} RPM`}`;
   ctx.strokeStyle = '#ffca28'; ctx.lineWidth = 2.5; ctx.beginPath();
-  pts.forEach((p, i) => { const x = 35 + ((p.r - minR) / Math.max(1000, maxR - minR)) * (w - 50), y = h - 20 - ((Math.min(16, Math.max(10, p.a)) - 10) / 6) * (h - 35); if (i===0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+  pts.forEach((p, i) => { const x = 35 + ((p.r - minR) / spanR) * (w - 70), y = h - 20 - ((Math.min(16, Math.max(10, p.a)) - 10) / 6) * (h - 35); if (i===0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
   ctx.stroke();
+
+  if (chartHoverX >= 35 && chartHoverX <= w - 35) {
+    const hoverR = Math.round(minR + ((chartHoverX - 35) / (w - 70)) * spanR);
+    let near = pts.at(0), minD = Infinity;
+    pts.forEach(p => { const d = Math.abs(p.r - hoverR); if (d < minD) { minD = d; near = p; } });
+    if (near && minD < 800) {
+      const cx = 35 + ((near.r - minR) / spanR) * (w - 70);
+      ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(cx, 12); ctx.lineTo(cx, h - 18); ctx.stroke(); ctx.restore();
+      const tAfr = interp2D(st.tps, st.rpm, st.map, st.tps.at(tpsIdx), near.r);
+      const diffPct = (((near.a - tAfr) / tAfr) * 100).toFixed(1);
+      const tip = `${near.r} RPM ｜ 實測:${near.a.toFixed(2)} ｜ 目標:${tAfr.toFixed(1)} (${diffPct>0?'+':''}${diffPct}%)${near.hp>0?` ｜ ${near.hp.toFixed(1)} HP`:''}`;
+      ctx.font = 'bold 12px Microsoft JhengHei';
+      const tw = ctx.measureText(tip).width + 14;
+      const bx = Math.min(w - tw - 8, Math.max(8, cx - tw / 2));
+      ctx.fillStyle = 'rgba(20, 25, 30, 0.92)'; ctx.fillRect(bx, 4, tw, 22);
+      ctx.strokeStyle = '#4fc3f7'; ctx.strokeRect(bx, 4, tw, 22);
+      ctx.fillStyle = '#fff'; ctx.fillText(tip, bx + 7, 19);
+    }
+  }
 }
 function applyToTable() {
   const pts = extractCompactPts(raw); if (!pts.length) return alert('目前沒有有效的曲線數據可導入！');
