@@ -168,52 +168,57 @@ function undo() {
   db.bikes[db.curBike] = JSON.parse(undoStack.pop());
   bindBike(); save(); renderTpsSel(); renderLogSel(); draw();
 }
-
 function setCloudKey() {
-  const b = prompt('請貼上 JSONBin 的 Bin ID：', cloudCfg.binId); if (b === null) return;
-  const k = prompt('請貼上 JSONBin 的 X-Master-Key：', cloudCfg.apiKey); if (k === null) return;
-  cloudCfg = { binId: b.trim(), apiKey: k.trim() };
+  const b = prompt('請貼上 Firebase 資料庫網址（https://...firebasedatabase.app）：', cloudCfg.binId);
+  if (b === null) return;
+  const k = prompt('請輸入你在 Rules 裡設定的「秘密代碼」：', cloudCfg.apiKey);
+  if (k === null) return;
+  cloudCfg = { binId: b.trim().replace(/\/+$/, ''), apiKey: k.trim() };
   localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudCfg));
   updateCloudUI();
 }
 function updateCloudUI() {
   const el = document.getElementById('cloudStatus');
-  el.textContent = (cloudCfg.binId && cloudCfg.apiKey) ? `✓ 已綁定 Bin (${cloudCfg.binId.slice(0,6)}...)｜手動安全模式` : '尚未綁定雲端金鑰（請先點左側設定）';
+  el.textContent = (cloudCfg.binId && cloudCfg.apiKey) ? '✓ 已綁定 Google Firebase (1 GB 大容量)｜手動安全模式' : '尚未綁定 Firebase（請先點左側設定）';
 }
 async function cloudPush(silent) {
   if (!cloudCfg.binId || !cloudCfg.apiKey) { if (!silent) alert('請先點「🔑 設定雲端金鑰」！'); return; }
   const payload = JSON.stringify(db);
   const kb = (payload.length / 1024).toFixed(1);
-  const el = document.getElementById('cloudStatus'); el.textContent = `⏳ 正在上傳至雲端 (${kb} KB)...`;
+  const el = document.getElementById('cloudStatus'); el.textContent = `⏳ 正在上傳至 Google 雲端 (${kb} KB)...`;
   try {
-    const res = await fetch('https://' + 'api.jsonbin.io/v3/b/' + cloudCfg.binId, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Master-Key': cloudCfg.apiKey }, body: payload
+    const url = `${cloudCfg.binId}/${encodeURIComponent(cloudCfg.apiKey)}.json`;
+    const res = await fetch(url, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: payload
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    el.textContent = `☁️ 雲端已同步 (${kb} KB · ${new Date().toLocaleTimeString()})`;
-    if (!silent) alert(`上傳成功！（資料大小 ${kb} KB）\n另一台電腦現在可以抓到最新數據了。`);
+    el.textContent = `☁️ Google 雲端已同步 (${kb} KB · ${new Date().toLocaleTimeString()})`;
+    if (!silent) alert(`上傳成功！（資料大小 ${kb} KB / 免費上限 1,000,000 KB）\n另一台電腦現在可以抓到最新數據了。`);
   } catch (e) {
-    el.textContent = `❌ 雲端上傳失敗 (${kb} KB)`;
-    if (!silent) alert(`上傳失敗（${e.message}，大小 ${kb} KB），請確認網路或金鑰是否正確！`);
+    el.textContent = `❌ Google 雲端上傳失敗 (${kb} KB)`;
+    if (!silent) alert(`上傳失敗（${e.message}），請確認 Firebase 網址與秘密代碼是否和 Rules 一致！`);
   }
 }
 async function cloudPull(silent) {
   if (!cloudCfg.binId || !cloudCfg.apiKey) { if (!silent) alert('請先點「🔑 設定雲端金鑰」！'); return; }
-  const el = document.getElementById('cloudStatus'); el.textContent = '⏳ 正在從雲端下載...';
+  const el = document.getElementById('cloudStatus'); el.textContent = '⏳ 正在從 Google 雲端下載...';
   try {
-    const res = await fetch('https://' + 'api.jsonbin.io/v3/b/' + cloudCfg.binId + '/latest', { headers: { 'X-Master-Key': cloudCfg.apiKey } });
+    const url = `${cloudCfg.binId}/${encodeURIComponent(cloudCfg.apiKey)}.json`;
+    const res = await fetch(url);
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    const json = await res.json(), s = json.record;
+    const s = await res.json();
     if (s && s.bikes && Object.keys(s.bikes).length) {
       dbUndo = JSON.stringify(db);
       db = Object.assign(db, s); bindBike(); localStorage.setItem(DB_KEY, JSON.stringify(db));
       renderBikeSel(); renderTpsSel(); renderLogSel(); updateTabUI(); updateInterpUI(); draw();
-      el.textContent = '☁️ 已從雲端載入最新數據 (' + new Date().toLocaleTimeString() + ')';
-      if (!silent) alert('已成功從雲端同步最新油圖與修正表！（若誤抓可按「↩️ 復原上一步」救回）');
-    } else el.textContent = '☁️ 雲端目前尚無油圖資料（可直接按上傳）';
-  } catch (e) { el.textContent = '❌ 雲端讀取失敗'; if (!silent) alert('讀取失敗，請確認網路連線或金鑰設定！'); }
+      el.textContent = '☁️ 已從 Google 雲端載入最新數據 (' + new Date().toLocaleTimeString() + ')';
+      if (!silent) alert('已成功從 Google 雲端同步最新油圖與修正表！（若誤抓可按「↩️ 復原上一步」救回）');
+    } else el.textContent = '☁️ Google 雲端目前尚無油圖資料（可直接按上傳）';
+  } catch (e) {
+    el.textContent = '❌ Google 雲端讀取失敗';
+    if (!silent) alert('讀取失敗，請確認網路連線或 Firebase 網址與秘密代碼！');
+  }
 }
-
 function bindBike() {
   if (!db.bikes[db.curBike]) db.curBike = Object.keys(db.bikes).at(0) || '預設車型';
   if (!db.bikes[db.curBike]) db.bikes['預設車型'] = makeDefProfile();
