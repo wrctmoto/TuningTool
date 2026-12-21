@@ -15,13 +15,13 @@
   .chart-box { flex: 2.2; min-width: 350px; background: #141414; border: 1px solid #333; border-radius: 8px; padding: 8px; position: relative; }
   canvas { width: 100%; height: 165px; display: block; cursor: crosshair; }
   .ctrl-box { background: #252525; padding: 12px; border-radius: 8px; border: 1px solid #444; display: flex; flex-direction: column; gap: 7px; justify-content: center; min-width: 245px; }
-  .wrap { overflow: auto; max-height: 70vh; margin-top: 8px; padding-bottom: 6px; border: 1px solid #333; }
+  .wrap { overflow: auto; max-height: 70vh; margin-top: 8px; padding-bottom: 6px; border: 1px solid #333; position: relative; }
   table { border-collapse: collapse; width: 100%; text-align: center; font-size: 13px; }
   th, td { border: 1px solid #3a3a3a; padding: 3px 2px; min-width: 62px; }
-  th { background: #282828; color: #4fc3f7; font-weight: bold; position: sticky; top: 0; z-index: 3; }
-  td.lbl, th.lbl { background: #252525; text-align: left; padding-left: 8px; font-weight: bold; min-width: 110px; position: sticky; left: 0; z-index: 2; color: #ddd; }
+  th { background: #282828; color: #4fc3f7; font-weight: bold; position: sticky; top: 0; z-index: 3; cursor: pointer; }
+  td.lbl, th.lbl { background: #252525; text-align: left; padding-left: 8px; font-weight: bold; min-width: 110px; position: sticky; left: 0; z-index: 2; color: #ddd; cursor: pointer; }
   th.lbl { z-index: 4; }
-  td.cell { background: #222; color: #ffd54f; font-weight: bold; padding: 4px 2px; }
+  td.cell { background: #222; color: #ffd54f; font-weight: bold; padding: 4px 2px; cursor: cell; }
   td.cell.sel { background: #1565c0 !important; border: 1px solid #64b5f6 !important; }
   .c-in, .ax-in { width: 54px; background: transparent; color: #ffd54f; border: 1px solid transparent; text-align: center; font-weight: bold; font-size: 13px; padding: 3px 1px; border-radius: 3px; user-select: text; }
   .ax-in { color: #4fc3f7; }
@@ -57,7 +57,6 @@ function chkPw() {
   else { alert('密碼錯誤！'); document.getElementById('pwIn').value = ''; }
 }
 </script>
-
 <div class="box" style="background:#18222c;border-color:#0277bd;padding:10px 15px;">
   <div class="bar" style="margin-top:0;">
     <span class="badge" style="background:#00838f;">☁️ Google 雲端同步</span>
@@ -132,7 +131,7 @@ function chkPw() {
   </div>
   <div id="editBar" style="flex-direction:column;align-items:flex-start;">
     <div class="bar">
-      <span style="font-size:13px;color:#aaa;">框選修改（可直接敲數字按Enter）：</span>
+      <span style="font-size:13px;color:#aaa;">框選修改（支援拖曳自動捲動、點起點後按住 Shift 點終點連選，可直接敲數字按Enter）：</span>
       <input type="text" class="box-in" id="setVal" placeholder="AFR (如13.2)" style="width:105px;color:#ffd54f;" onkeydown="if(event.key==='Enter')applySet()">
       <button class="btn-b" onclick="applySet()">設定</button>
       <button onclick="applyDelta(0.1)">+0.1</button><button onclick="applyDelta(-0.1)">-0.1</button>
@@ -184,7 +183,6 @@ function chkPw() {
   </div>
 </div>
 <div id="quickTypeBox" style="display:none;position:fixed;bottom:20px;right:20px;background:#0277bd;color:#fff;padding:10px 18px;border-radius:8px;font-size:16px;font-weight:bold;z-index:9997;box-shadow:0 4px 15px rgba(0,0,0,0.7);"></div>
-
 <script>
 const DB_KEY = 'dyno_bikes_db_v5';
 const CLOUD_KEY = 'dyno_cloud_cfg_v1';
@@ -356,11 +354,14 @@ function renderTplPreview() {
   const k = document.getElementById('tplSel').value, tpl = db.templates[k];
   if (!tpl) return;
   document.getElementById('tplInfo').textContent = `原始範圍：TPS ${tpl.tps.at(0)}% ~ ${tpl.tps.at(-1)}% (${tpl.tps.length}欄) ｜ RPM ${tpl.rpm.at(0)} ~ ${tpl.rpm.at(-1)} (${tpl.rpm.length}列)`;
-  let html = '<table><tr><th class="lbl">RPM \\ TPS</th>' + tpl.tps.map(t => `<th>${t}</th>`).join('') + '</tr>';
+  const tbl = document.createElement('table'), tr0 = tbl.insertRow(), th0 = document.createElement('th');
+  th0.className = 'lbl'; th0.textContent = 'RPM \\ TPS'; tr0.appendChild(th0);
+  tpl.tps.forEach(t => { const th = document.createElement('th'); th.textContent = t; tr0.appendChild(th); });
   tpl.rpm.forEach((r, rI) => {
-    html += `<tr><td class="lbl">${r}</td>` + tpl.tps.map((_, tI) => `<td style="color:#ffd54f;">${tpl.map.at(tI).at(rI).toFixed(1)}</td>`).join('') + '</tr>';
+    const tr = tbl.insertRow(), tdL = tr.insertCell(); tdL.className = 'lbl'; tdL.textContent = r;
+    tpl.tps.forEach((_, tI) => { const td = tr.insertCell(); td.style.color = '#ffd54f'; td.textContent = tpl.map.at(tI).at(rI).toFixed(1); });
   });
-  document.getElementById('tplPreviewWrap').innerHTML = html + '</table>';
+  const wrap = document.getElementById('tplPreviewWrap'); wrap.innerHTML = ''; wrap.appendChild(tbl);
 }
 function applySelectedTpl() {
   const k = document.getElementById('tplSel').value, tpl = db.templates[k];
@@ -377,7 +378,6 @@ function applySelectedTpl() {
   document.getElementById('tplModal').style.display = 'none';
   save(); setTab('target'); draw(); drawChart();
 }
-
 function execAxAct(act) {
   document.getElementById('axMenu').style.display = 'none';
   if (!axTarget) return;
@@ -440,7 +440,6 @@ function getShiftedPts(pts) {
     return { r: Math.max(1000, p.r - estDrop), a: p.a, hp: p.hp };
   });
 }
-
 function toggleSwap() { db.swapXY = !db.swapXY; sR = -1; sC = -1; save(); draw(); }
 function onSrcChange() { st.rpmSrc = document.getElementById('rpmSrcSel').value; save(); drawChart(); }
 function setTab(t) { db.tab = t; save(); updateTabUI(); draw(); }
@@ -551,25 +550,58 @@ function modRC(type, dir) {
   else { if (dir>0) { st.rpm.push((st.rpm.at(-1)||10000)+500); st.map.forEach(r=>r.push(r.at(-1)||13.0)); } else if (st.rpm.length>1) { st.rpm.pop(); st.map.forEach(r=>r.pop()); } }
   save(); renderTpsSel(); draw(); drawChart();
 }
-window.onmouseup = () => { isDrag = false; };
+window.onmouseup = () => {
+  isDrag = false;
+  if (dragScrollTimer) { clearInterval(dragScrollTimer); dragScrollTimer = null; }
+};
 let dragScrollTimer = null, lastMouseX = 0, lastMouseY = 0;
+
+function updateDragSelection() {
+  const wrap = document.getElementById('mapTbl');
+  if (!wrap) return;
+  const rect = wrap.getBoundingClientRect();
+  const clampX = Math.max(rect.left + 120, Math.min(rect.right - 15, lastMouseX));
+  const clampY = Math.max(rect.top + 38, Math.min(rect.bottom - 15, lastMouseY));
+  const el = document.elementFromPoint(clampX, clampY);
+  const td = el ? el.closest('td.cell') : null;
+  if (td) {
+    const nr = +td.dataset.r, nc = +td.dataset.c;
+    if (nr !== eR || nc !== eC) { eR = nr; eC = nc; selRange(sR, sC, eR, eC); }
+  }
+}
+
 window.addEventListener('mousemove', e => {
   lastMouseX = e.clientX; lastMouseY = e.clientY;
-  if (!isDrag) { clearInterval(dragScrollTimer); dragScrollTimer = null; return; }
+  if (!isDrag) {
+    if (dragScrollTimer) { clearInterval(dragScrollTimer); dragScrollTimer = null; }
+    return;
+  }
+  updateDragSelection();
   if (!dragScrollTimer) {
     dragScrollTimer = setInterval(() => {
       if (!isDrag) { clearInterval(dragScrollTimer); dragScrollTimer = null; return; }
-      const margin = 60, speed = 18;
-      if (lastMouseY > window.innerHeight - margin) window.scrollBy(0, speed);
-      else if (lastMouseY < margin) window.scrollBy(0, -speed);
       const wrap = document.getElementById('mapTbl');
-      if (wrap) { const rect = wrap.getBoundingClientRect(); if (lastMouseX > rect.right - margin) wrap.scrollLeft += speed; else if (lastMouseX < rect.left + margin) wrap.scrollLeft -= speed; }
-      const el = document.elementFromPoint(lastMouseX, lastMouseY), td = el ? el.closest('td.cell') : null;
-      if (td) { eR = +td.dataset.r; eC = +td.dataset.c; selRange(sR, sC, eR, eC); }
-    }, 30);
+      if (!wrap) return;
+      const rect = wrap.getBoundingClientRect();
+      const margin = 48;
+      let dx = 0, dy = 0;
+
+      if (lastMouseY > rect.bottom - margin) dy = Math.min(28, Math.ceil((lastMouseY - (rect.bottom - margin)) * 0.45));
+      else if (lastMouseY < rect.top + margin + 24) dy = -Math.min(28, Math.ceil(((rect.top + margin + 24) - lastMouseY) * 0.45));
+
+      if (lastMouseX > rect.right - margin) dx = Math.min(28, Math.ceil((lastMouseX - (rect.right - margin)) * 0.45));
+      else if (lastMouseX < rect.left + margin + 105) dx = -Math.min(28, Math.ceil(((rect.left + margin + 105) - lastMouseX) * 0.45));
+
+      if (dy !== 0) wrap.scrollTop += dy;
+      if (dx !== 0) wrap.scrollLeft += dx;
+
+      if (lastMouseY > window.innerHeight - 40) window.scrollBy(0, 16);
+      else if (lastMouseY < 40) window.scrollBy(0, -16);
+
+      if (dx !== 0 || dy !== 0) updateDragSelection();
+    }, 25);
   }
 });
-
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='c') { copySel(true); return; }
   if (db.tab !== 'target') return;
@@ -706,21 +738,45 @@ function draw() {
   const tbl = document.createElement('table'), tr0 = tbl.insertRow(), th0 = document.createElement('th');
   th0.className = 'lbl'; th0.textContent = db.swapXY ? 'RPM \\ TPS (%)' : 'TPS (%) \\ RPM'; tr0.appendChild(th0);
   const xArr = db.swapXY ? st.tps : st.rpm, yArr = db.swapXY ? st.rpm : st.tps;
+
+  th0.title = '點擊全選整張表格';
+  th0.onmousedown = e => {
+    if (e.button === 2) return;
+    sR = 0; sC = 0; eR = yArr.length - 1; eC = xArr.length - 1;
+    selRange(sR, sC, eR, eC);
+  };
+
   xArr.forEach((v, cI) => {
     const th = document.createElement('th'); if (db.swapXY && cI===st.curTpsIdx) th.style.background = '#333';
+    th.title = '點擊空白處全選整欄（按住 Shift 可連選多欄）';
+    th.onmousedown = e => {
+      if (e.button === 2 || e.target.tagName === 'INPUT') return;
+      if (e.shiftKey && sC !== -1) { sR = 0; eR = yArr.length - 1; eC = cI; }
+      else { sR = 0; sC = cI; eR = yArr.length - 1; eC = cI; }
+      selRange(sR, sC, eR, eC);
+    };
     const inp = document.createElement('input'); inp.className = 'ax-in'; inp.id = 'g_-1_'+cI; inp.value = v;
     if (db.swapXY && cI===st.curTpsIdx) inp.style.color = '#ffd54f';
     inp.onkeydown = e => navGrid(e, -1, cI); inp.onchange = e => db.swapXY ? edTps(cI, e.target.value) : edRpm(cI, e.target.value);
     inp.oncontextmenu = e => { e.preventDefault(); axTarget = { type: db.swapXY ? 'tps' : 'rpm', idx: cI }; const m = document.getElementById('axMenu'); m.style.left = e.clientX + 'px'; m.style.top = e.clientY + 'px'; m.style.display = 'block'; };
     th.appendChild(inp); tr0.appendChild(th);
   });
+
   yArr.forEach((v, rI) => {
     const tr = tbl.insertRow(), tdL = tr.insertCell(); tdL.className = 'lbl';
+    tdL.title = '點擊空白處全選整列（按住 Shift 可連選多列）';
+    tdL.onmousedown = e => {
+      if (e.button === 2 || e.target.tagName === 'INPUT') return;
+      if (e.shiftKey && sR !== -1) { sC = 0; eR = rI; eC = xArr.length - 1; }
+      else { sR = rI; sC = 0; eR = rI; eC = xArr.length - 1; }
+      selRange(sR, sC, eR, eC);
+    };
     const inpL = document.createElement('input'); inpL.className = 'ax-in'; inpL.id = 'g_'+rI+'_-1'; inpL.style.textAlign = 'left'; inpL.value = v;
     if (!db.swapXY && rI===st.curTpsIdx) inpL.style.color = '#ffd54f';
     inpL.onkeydown = e => navGrid(e, rI, -1); inpL.onchange = e => db.swapXY ? edRpm(rI, e.target.value) : edTps(rI, e.target.value);
     inpL.oncontextmenu = e => { e.preventDefault(); axTarget = { type: db.swapXY ? 'rpm' : 'tps', idx: rI }; const m = document.getElementById('axMenu'); m.style.left = e.clientX + 'px'; m.style.top = e.clientY + 'px'; m.style.display = 'block'; };
     tdL.appendChild(inpL);
+
     xArr.forEach((_, cI) => {
       const tI = db.swapXY ? cI : rI, mI = db.swapXY ? rI : cI, td = tr.insertCell(), d = getCellDisp(tI, mI, false);
       td.className = 'cell ' + d.cls; td.dataset.r = rI; td.dataset.c = cI; td.dataset.t = tI; td.dataset.m = mI;
@@ -729,7 +785,16 @@ function draw() {
       if (!db.swapXY && rI===st.curTpsIdx) { td.style.borderTop = '2px solid #4fc3f7'; td.style.borderBottom = '2px solid #4fc3f7'; }
       td.onmousedown = e => {
         if (e.button === 2) return;
-        isDrag=true; sR=rI; sC=cI; eR=rI; eC=cI; selRange(sR,sC,eR,eC);
+        if (e.shiftKey && sR !== -1 && sC !== -1) {
+          e.preventDefault();
+          isDrag = true;
+          eR = rI; eC = cI;
+          selRange(sR, sC, eR, eC);
+        } else {
+          isDrag = true;
+          sR = rI; sC = cI; eR = rI; eC = cI;
+          selRange(sR, sC, eR, eC);
+        }
         if (db.tab === 'target' && document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
       };
       td.ondblclick = () => { const ci = document.getElementById('g_'+rI+'_'+cI); if (ci) { ci.focus(); ci.select(); } };
