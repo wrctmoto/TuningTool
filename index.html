@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>DynoSport 專業 ECU 調校工具中心</title><style>
+<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>WRCTmoto調校工具中心</title><style>
 *{box-sizing:border-box;font-family:"Microsoft JhengHei",sans-serif}
 body{margin:0;background:#0d1117;color:#e6edf3;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;user-select:none}
 .wrap{width:100%;max-width:1120px}
@@ -19,7 +19,7 @@ body{margin:0;background:#0d1117;color:#e6edf3;min-height:100vh;display:flex;fle
 </style></head><body>
 
 <div id="lockBox" style="position:fixed;inset:0;background:#0d1117;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px">
-  <div style="font-size:20px;font-weight:bold;color:#58a6ff">🔒 DynoSport 專屬調校工作台</div>
+  <div style="font-size:20px;font-weight:bold;color:#58a6ff">🔒 WRCTmoto 專屬調校工作台</div>
   <div style="font-size:13px;color:#8b949e">解鎖一次即可通行所有 ECU 調校工具</div>
   <input type="password" id="pwIn" placeholder="請輸入密碼" style="padding:10px;font-size:16px;text-align:center;width:210px;background:#161b22;color:#fff;border:1px solid #30363d;border-radius:6px;outline:none" onkeydown="if(event.key==='Enter')chkPw()">
   <button onclick="chkPw()" style="padding:9px 28px;font-size:15px;background:#1f6feb;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer">解鎖進入</button>
@@ -27,7 +27,7 @@ body{margin:0;background:#0d1117;color:#e6edf3;min-height:100vh;display:flex;fle
 
 <div class="wrap">
   <div class="hdr">
-    <div class="title">🏍️ DynoSport ECU 調校工作台中心 <span class="badge">三系統整合版</span></div>
+    <div class="title">🏍️ WRCTmoto ECU 調校工作台中心 <span class="badge">三系統整合版</span></div>
     <div style="display:flex;gap:7px;flex-wrap:wrap">
       <button class="btn" style="background:#0969da;color:#fff;border-color:#1f6feb" onclick="setSharedCloud()">🔑 共用雲端金鑰</button>
       <button class="btn" style="background:#00695c;color:#fff;border-color:#2ea043" onclick="backupAllMaster()">💾 全機三庫備份</button>
