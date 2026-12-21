@@ -105,7 +105,8 @@ canvas{width:100%;height:100%;display:block;cursor:crosshair}
     <div id="finalBar" class="bar" style="display:none;background:#132318;padding:6px 10px;border-radius:6px;border:1px solid #2ea043">
       <span style="font-size:12px;color:#7ee787">📤 新油圖 (白框=自動 / 青虛框=手動)：</span>
       <button id="btnViewMode" onclick="toggleFinalMode()" style="background:#0969da">👁️ 顯示：含手動微調</button>
-      <button class="btn-g" id="btnCopyFull" onclick="copyFullFinal()" style="margin-left:auto">📋 一鍵複製完整新油圖字串</button>
+      <button class="btn-b" onclick="applyFinalToBase()" style="margin-left:auto" title="將目前新油圖寫入第1頁基礎油圖，並自動備份快照以進行下一輪調校">🔄 結果回填基礎油圖</button><button class="btn-g" id="btnCopyFull" onclick="copyFullFinal()">📋 一鍵複製完整新油圖字串</button>
+
       <span id="finalStat" style="font-size:12px;color:#7ee787"></span>
     </div>
 
@@ -189,7 +190,9 @@ function getAutoFinalVal(tI,rI){const b=(st.baseMap.at(tI)&&st.baseMap.at(tI).at
 function getEffectiveFinalVal(tI,rI){if(!showAutoOnly&&st.finalManual&&st.finalManual.at(tI)&&st.finalManual.at(tI).at(rI)!==null)return st.finalManual.at(tI).at(rI);return getAutoFinalVal(tI,rI);}
 function toggleFinalMode(){showAutoOnly=!showAutoOnly;const b=document.getElementById('btnViewMode');b.textContent=showAutoOnly?'👁️ 顯示：純自動補償':'👁️ 顯示：含手動微調';b.style.background=showAutoOnly?'#b65c02':'#0969da';renderMain();}
 function restoreSelManual(){const s=getSelected();if(!s.length)return alert('請先框選格子！');pushUndo();s.forEach(({t,m})=>{if(db.tab==='pct')st.pctManual.at(t).splice(m,1,null);else if(db.tab==='final')st.finalManual.at(t).splice(m,1,null);});save();renderMain();selRange(sR,sC,eR,eC);}
+function applyFinalToBase(){const modeTxt=showAutoOnly?'純自動補償':'含手動微調';if(!confirm(`確定將目前「${modeTxt}」的修正結果直接回填為第 1 頁【基礎油圖】嗎？\n\n• 舊版基礎油圖會自動存入「歷史快照」\n• 本輪手動微調格會自動歸零（避免重複疊加）`))return;pushUndo();if(st.baseMap.flat().some(v=>v>0)){st.baseSnaps.unshift({time:new Date().toLocaleTimeString()+' (回填前)',data:JSON.parse(JSON.stringify(st.baseMap))});if(st.baseSnaps.length>8)st.baseSnaps.pop();}const rL=st.tps.length,cL=st.rpm.length,nextBase=Array.from({length:rL},(_,t)=>Array.from({length:cL},(__,m)=>getEffectiveFinalVal(t,m)));st.baseMap=nextBase;st.pctManual=st.tps.map(()=>st.rpm.map(()=>null));st.finalManual=st.tps.map(()=>st.rpm.map(()=>null));if(st.logs&&st.logs.length&&confirm('是否同時清空本輪已存的「實測曲線」，準備匯入下一趟馬力機檔案？')){st.logs=new Array();st.masks=new Array();renderLogSel();}renderSnapSel();save();setTab('base');cloudPush(true);alert('✅ 已成功回填為新基礎油圖！可繼續進行下一輪馬力機實測。');}
 function copyFullFinal(){const r=st.tps.length,c=st.rpm.length,o=[r,c];for(let t=0;t<r;t++)for(let m=0;m<c;m++)o.push(getEffectiveFinalVal(t,m));navigator.clipboard.writeText(o.join(',')+',').then(()=>{const b=document.getElementById('btnCopyFull');b.textContent=showAutoOnly?'✅ 已複製「純自動」字串！':'✅ 已複製「含微調」字串！';setTimeout(()=>b.textContent='📋 一鍵複製完整新油圖字串',2000);});}
+
 function onSrcChange(){st.rpmSrc=document.getElementById('rpmSrcSel').value;save();drawChart();}
 function setTab(t){db.tab=t;save();updateTabUI();renderMain();}
 function updateTabUI(){['base','target','meas','pct','final'].forEach(k=>document.getElementById('tab_'+k).classList.toggle('active',db.tab===k));document.getElementById('baseBar').style.display=db.tab==='base'?'flex':'none';document.getElementById('finalBar').style.display=db.tab==='final'?'flex':'none';const e=(db.tab==='target'||db.tab==='pct'||db.tab==='final'),m=(db.tab==='pct'||db.tab==='final');document.getElementById('editBar').style.display=e?'flex':'none';document.getElementById('btnResetPct').style.display=m?'inline-block':'none';document.getElementById('btnRestoreSel').style.display=m?'inline-block':'none';document.getElementById('setVal').placeholder=db.tab==='pct'?'修正 %':(db.tab==='final'?'供油基數':'AFR');}
