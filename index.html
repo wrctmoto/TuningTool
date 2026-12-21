@@ -1,20 +1,21 @@
 <!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>DynoSport 專業 ECU 調校工具中心</title><style>
 *{box-sizing:border-box;font-family:"Microsoft JhengHei",sans-serif}
 body{margin:0;background:#0d1117;color:#e6edf3;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;user-select:none}
-.wrap{width:100%;max-width:920px}
-.hdr{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid #30363d}
-.title{font-size:22px;font-weight:bold;color:#58a6ff;display:flex;align-items:center;gap:10px}
+.wrap{width:100%;max-width:960px}
+.hdr{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid #30363d}
+.title{font-size:21px;font-weight:bold;color:#58a6ff;display:flex;align-items:center;gap:10px}
 .badge{background:#1f6feb;color:#fff;font-size:12px;padding:3px 10px;border-radius:12px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}
-.card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:12px;transition:transform .15s,border-color .15s,box-shadow .15s;text-decoration:none;color:inherit;position:relative}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px}
+.card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:12px;transition:transform .15s,border-color .15s,box-shadow .15s;text-decoration:none;color:inherit}
 .card:hover{transform:translateY(-3px);border-color:#58a6ff;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .card-tag{display:inline-block;font-size:12px;font-weight:bold;padding:3px 9px;border-radius:6px;width:fit-content}
 .card-h{font-size:18px;font-weight:bold;color:#fff;margin:0}
 .card-p{font-size:13px;color:#8b949e;line-height:1.6;margin:0;flex:1}
-.card-foot{display:flex;align-items:center;justify-content:space-between;padding-top:12px;border-top:1px solid #21262d;font-size:12px;color:#58a6ff;font-weight:bold}
-.btn{border:1px solid #30363d;background:#21262d;color:#c9d1d9;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer}
+.card-stat{font-size:12px;color:#79c0ff;background:#0d1117;padding:6px 10px;border-radius:6px;border:1px solid #21262d}
+.card-foot{display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid #21262d;font-size:12px;color:#58a6ff;font-weight:bold}
+.btn{border:1px solid #30363d;background:#21262d;color:#c9d1d9;padding:6px 11px;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer}
 .btn:hover{background:#30363d;color:#fff}
-.info-bar{margin-top:22px;background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px 16px;font-size:12px;color:#8b949e;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.info-bar{margin-top:20px;background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px 16px;font-size:12px;color:#8b949e;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 </style></head><body>
 
 <div id="lockBox" style="position:fixed;inset:0;background:#0d1117;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px">
@@ -26,47 +27,59 @@ body{margin:0;background:#0d1117;color:#e6edf3;min-height:100vh;display:flex;fle
 
 <div class="wrap">
   <div class="hdr">
-    <div class="title">🏍️ DynoSport ECU 調校工作台中心 <span class="badge">GitHub 雲端版</span></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn" style="background:#0969da;color:#fff;border-color:#1f6feb" onclick="setSharedCloud()">🔑 設定共用 Firebase 雲端</button>
-      <button class="btn" onclick="lockNow()">🔒 立即上鎖</button>
+    <div class="title">🏍️ DynoSport ECU 調校工作台中心 <span class="badge">雙欄儀表板版</span></div>
+    <div style="display:flex;gap:7px;flex-wrap:wrap">
+      <button class="btn" style="background:#0969da;color:#fff;border-color:#1f6feb" onclick="setSharedCloud()">🔑 共用雲端金鑰</button>
+      <button class="btn" style="background:#00695c;color:#fff;border-color:#2ea043" onclick="backupAllMaster()">💾 全機雙庫備份</button>
+      <button class="btn" onclick="document.getElementById('masterIn').click()">📂 還原總備份</button>
+      <button class="btn" onclick="lockNow()">🔒 上鎖</button>
     </div>
   </div>
 
   <div class="grid">
     <a class="card" href="winols.html">
-      <span class="card-tag" style="background:rgba(31,111,235,.2);color:#58a6ff">🔧 局部修正 % / 乘數模式</span>
-      <h2 class="card-h">WinOLS / 通用 2D 油圖工作台</h2>
-      <p class="card-p">適用於支援直接貼入「修正百分比 (%)」或「乘數 (×)」的調校軟體。支援 SportDyno .spx/.csv 解析、含氧距離延遲對齊、目標 AFR 範本庫與局部框選複製。</p>
-      <div class="card-foot"><span>檔案：winols.html</span><span>點擊啟動 ➔</span></div>
+      <span class="card-tag" style="background:rgba(31,111,235,.2);color:#58a6ff">🔧 修正百分比 (%) ／ 乘數倍率 (×)</span>
+      <h2 class="card-h">WinOLS / 通用 2D/3D 油圖工作台</h2>
+      <p class="card-p">支援直接貼入「修正 %」或「乘數 (×)」的調校軟體。內建雙欄儀表板、Taipan 風 2D 多線圖、3D 立體曲面、表格與曲線上下分割追蹤、以及舊版雲端自動搬家。</p>
+      <div class="card-stat" id="statWinols">本機記憶：讀取中...</div>
+      <div class="card-foot"><span>winols.html（獨立雲端 /winols）</span><span>點擊啟動 ➔</span></div>
     </a>
 
     <a class="card" href="hdiag.html">
-      <span class="card-tag" style="background:rgba(46,160,67,.2);color:#3fb950">📤 整張油圖匯出 / 2D &amp; 3D 曲面</span>
+      <span class="card-tag" style="background:rgba(46,160,67,.2);color:#3fb950">📤 整張油圖基數匯出 ／ 四則運算微調</span>
       <h2 class="card-h">HDiagPro 專用 2D/3D 油圖工作台</h2>
-      <p class="card-p">適用於需匯出整張供油基數（如 29×29 字串）再貼回原程式的 ECU 軟體。內建雙欄儀表板、基礎油圖快照、Taipan 風 2D 多線圖、3D 立體曲面與四則運算微調。</p>
-      <div class="card-foot"><span style="color:#3fb950">檔案：hdiag.html</span><span style="color:#3fb950">點擊啟動 ➔</span></div>
+      <p class="card-p">適用於需匯出整張供油基數（如 29×29 字串）貼回原程式的 ECU 軟體。內建基礎油圖快照、純自動／含手動微調切換、四則運算列、Taipan 風 2D 多線圖與 3D 曲面。</p>
+      <div class="card-stat" id="statHdiag" style="color:#7ee787">本機記憶：讀取中...</div>
+      <div class="card-foot"><span style="color:#3fb950">hdiag.html（獨立雲端 /hdiag）</span><span style="color:#3fb950">點擊啟動 ➔</span></div>
     </a>
   </div>
 
   <div class="info-bar">
-    <span>💡 GitHub 部署：將本頁存為 <b>index.html</b>，子工具分別命名為 <b>winols.html</b> 與 <b>hdiag.html</b> 放在同一資料夾。</span>
+    <span>💡 兩支工作台共用同一組密碼與 Firebase 金鑰，但本機與雲端資料庫完全隔離互不影響。</span>
     <span id="cloudStat" style="color:#58a6ff">尚未綁定共用 Firebase</span>
   </div>
 </div>
+<input type="file" id="masterIn" accept=".json" style="display:none">
 
 <script>
 const MY_PASS='8888',SHARED_CLOUD='dyno_shared_cloud_v1';
 if(localStorage.getItem('dyno_auth')===MY_PASS)document.getElementById('lockBox').style.display='none';
-function chkPw(){
-  if(document.getElementById('pwIn').value===MY_PASS){localStorage.setItem('dyno_auth',MY_PASS);document.getElementById('lockBox').style.display='none';}
-  else{alert('密碼錯誤！');document.getElementById('pwIn').value='';}
-}
+function chkPw(){if(document.getElementById('pwIn').value===MY_PASS){localStorage.setItem('dyno_auth',MY_PASS);document.getElementById('lockBox').style.display='none';}else{alert('密碼錯誤！');document.getElementById('pwIn').value='';}}
 function lockNow(){localStorage.removeItem('dyno_auth');location.reload();}
-function updateCloudStat(){
+function refreshStats(){
   try{
     const c=JSON.parse(localStorage.getItem(SHARED_CLOUD)||'{}');
-    document.getElementById('cloudStat').textContent=(c.binId&&c.apiKey)?'☁️ 已綁定共用 Firebase（子工具自動同步讀取）':'尚未綁定共用 Firebase（點擊右上角設定一次即可）';
+    document.getElementById('cloudStat').textContent=(c.binId&&c.apiKey)?'☁️ 已綁定共用 Firebase（兩支工具自動連線）':'尚未綁定共用 Firebase（點擊上方設定一次即可）';
+  }catch(e){}
+  try{
+    const w=JSON.parse(localStorage.getItem('dyno_bikes_db_v1')||'{}');
+    const wk=Object.keys(w.bikes||{});
+    document.getElementById('statWinols').textContent=`本機已存：${wk.length} 個車型`+(w.curBike?`（目前：${w.curBike}）`:'');
+  }catch(e){}
+  try{
+    const h=JSON.parse(localStorage.getItem('hdiag_bikes_db_v1')||'{}');
+    const hk=Object.keys(h.bikes||{});
+    document.getElementById('statHdiag').textContent=`本機已存：${hk.length} 個車型`+(h.curBike?`（目前：${h.curBike}）`:'');
   }catch(e){}
 }
 function setSharedCloud(){
@@ -78,10 +91,31 @@ function setSharedCloud(){
   localStorage.setItem(SHARED_CLOUD,JSON.stringify(cfg));
   localStorage.setItem('dyno_cloud_cfg_v1',JSON.stringify(cfg));
   localStorage.setItem('hdiag_cloud_cfg_v1',JSON.stringify(cfg));
-  updateCloudStat();
-  alert('共用 Firebase 設定已儲存！現在進入 winols.html 或 hdiag.html 都會自動套用此雲端設定。');
+  refreshStats();
+  alert('共用 Firebase 設定已儲存！現在進入兩支工作台都會自動套用。');
 }
-updateCloudStat();
+function backupAllMaster(){
+  const pack={exportedAt:new Date().toISOString(),winols:JSON.parse(localStorage.getItem('dyno_bikes_db_v1')||'null'),hdiag:JSON.parse(localStorage.getItem('hdiag_bikes_db_v1')||'null')};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(pack,null,2)],{type:'application/json'}));
+  a.download='DynoSport_雙庫總備份_'+new Date().toISOString().slice(0,10)+'.json';
+  a.click();
+}
+document.getElementById('masterIn').onchange=e=>{
+  const f=e.target.files.item(0);if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const p=JSON.parse(ev.target.result);
+      if(!p.winols&&!p.hdiag)return alert('總備份檔格式不正確！');
+      if(!confirm('確定還原此總備份檔？這會覆蓋目前本機的 WinOLS 與 HDiagPro 車型資料。'))return;
+      if(p.winols)localStorage.setItem('dyno_bikes_db_v1',JSON.stringify(p.winols));
+      if(p.hdiag)localStorage.setItem('hdiag_bikes_db_v1',JSON.stringify(p.hdiag));
+      refreshStats();alert('雙庫總備份還原成功！');
+    }catch(err){alert('無法讀取備份檔！');}
+  };r.readAsText(f);e.target.value='';
+};
+refreshStats();
 </script>
 </body>
 </html>
